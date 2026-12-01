@@ -1,0 +1,49 @@
+name: Validar e publicar Minha Central
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+  preparar-pages:
+    if: github.event_name == 'push'
+    needs: testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Separar arquivos do aplicativo
+        run: |
+          mkdir pages
+          cp -r index.html css js assets manifest.webmanifest sw.js pages/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+  publicar:
+    if: github.event_name == 'push'
+    needs: preparar-pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
