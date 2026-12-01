@@ -10,11 +10,14 @@ Renovar a identidade, organizar o menu por áreas e oferecer um painel personali
 
 ## Fase 3 — MeuGuru
 
-Implementar o Kanban com A fazer, Fazendo e Finalizado, cadastro de atividades e correções, e gerenciamento de ferramentas de IA e contas por e-mail. Incluir identificador, título, prazo com horário, valor líquido, links, observações e histórico mensal de atividades. Manter os dados no navegador e preservar os backups anteriores.
+Kanban com A fazer, Fazendo e Finalizado, cadastro de atividades e correções e gerenciamento de ferramentas de IA e contas por e-mail. Os registros incluem identificação, prazo com horário, valor líquido, links, observações e histórico. A fase inclui indicadores, CSV e integração à agenda.
+
+## Fase 4 — Liberações, saques e recebimentos
+
+Registrar confirmações de liberação, pedidos de saque, recebimentos, metas de renda e calendário de recebimentos. Reutilizar o valor líquido e a previsão vinculados a cada entrega do MeuGuru.
 
 ## Fases posteriores
 
-- **Ganhos e recebimentos**. Registrar produção, previsão de liberação sete dias corridos após entrega efetiva, valores disponíveis, pedidos de saque e recebimentos confirmados.
 - **Finanças pessoais**. Incluir contas, transferências, receitas, despesas, faturas, parcelamentos, compromissos recorrentes e metas.
 - **Universidade**. Organizar o histórico por semestre e adicionar horários recorrentes.
 - **Vida pessoal e agenda**. Adicionar treinos, hábitos e novos tipos de eventos ao calendário, com planejamento manual e automático.
