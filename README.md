@@ -1,6 +1,13 @@
 # Minha Central
 
-Aplicativo de organização pessoal para acompanhar estudos universitários e de concurso. Esta fase reorganiza o protótipo Painel de Estudos e mantém suas ferramentas. O planejamento das próximas fases está no [roadmap](docs/roadmap.md).
+Aplicativo de organização pessoal com visão geral personalizável, agenda integrada e ferramentas de estudo universitário e de concurso. As páginas do MeuGuru, de finanças e de vida pessoal apresentam os recursos planejados para a expansão. O planejamento das próximas fases está no [roadmap](docs/roadmap.md).
+
+## Visão geral e navegação
+
+- Use a semana de segunda a domingo para selecionar o dia da agenda. **Hoje** volta à data atual. A **Próxima missão** usa prazos, revisões e conteúdos de estudo.
+- Em **Personalizar painel**, escolha os módulos e os cartões, mude o tamanho e o destaque e reorganize cada região por arrastar ou pelos botões de mover. Use **Salvar painel** para aplicar, inclusive após restaurar o padrão. No celular, os indicadores de módulos futuros ficam acessíveis por **Ver módulos futuros**.
+- No desktop, recolha o menu lateral pelo botão inferior. No celular, use **Hoje**, **Estudos**, **Trabalho**, **Finanças** e **Mais**. A opção **Mais** lista todas as áreas.
+- Use **+ Novo** para cadastrar disciplinas, matérias, atividades, tempo, questões e simulados. Em **Configurações**, o nome de exibição é opcional e aparece na saudação.
 
 ## Tecnologias
 
@@ -41,9 +48,9 @@ O [inventário do protótipo](docs/inventario.md) registra os fluxos usados como
 
 ## Backups e migração
 
-Em **Ajustes → Dados**, use **Exportar backup** para salvar um JSON da sessão. Para restaurar, use **Importar backup**, selecione o JSON e confirme a substituição. Exporte uma cópia dos dados atuais antes de importar outro arquivo.
+Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no celular, use **Exportar backup** para salvar um JSON da sessão. Para restaurar, use **Importar backup**, selecione o JSON e confirme a substituição. Exporte uma cópia dos dados atuais antes de importar outro arquivo.
 
-Quando estiver rodando na mesma origem do protótipo, a primeira leitura usa a chave `painel-estudos-v1` se a chave nova ainda não existir. O aplicativo valida e migra os dados em memória. A primeira gravação usa `minha-central-v2`. A entrada legada permanece disponível no navegador. A migração trata os backups no formato da versão 1 do protótipo.
+Os backups incluem as preferências do dashboard e do menu e o nome de exibição. A aplicação importa backups dos esquemas 1, 2 e 3. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 3 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 
 Se mudar de domínio, protocolo, porta, perfil ou dispositivo, os dados da outra origem não são acessíveis. Caso os dados só estejam no navegador anterior, mantenha o protótipo acessível e exporte o valor da chave `painel-estudos-v1` pelas ferramentas de armazenamento do próprio navegador. Salve esse valor como JSON em local privado e importe pela Minha Central. Dados disponíveis apenas na nuvem anterior precisam primeiro chegar ao navegador do protótipo.
 
@@ -66,4 +73,5 @@ Os caminhos da PWA são relativos e funcionam no subdiretório do projeto. O ser
 1. Crie as regras de negócio e a tela em `js/modules/<módulo>/`. Mantenha os cálculos puros quando possível e compartilhe estilos, ícones e formulários.
 2. Registre a navegação em `js/app.js` e mantenha os acessos ao LocalStorage em `js/core/storage.js`.
 3. Quando o esquema mudar, atualize a versão, os valores padrão, a validação e a migração. Adicione testes para ler backups da versão anterior.
-4. Inclua os novos arquivos estáticos no cache da PWA. Confira os fluxos em desktop e celular antes de abrir o PR.
+4. Para integrar um módulo à agenda, forneça eventos com data, categoria, título, conclusão e horário ou período quando existirem. Use o modelo de `js/modules/dashboard/data.js` como referência. As disciplinas aceitam vínculo opcional por identificador de semestre para uma expansão futura.
+5. Inclua os novos arquivos estáticos no cache da PWA. Confira os fluxos em desktop e celular antes de abrir o PR.
