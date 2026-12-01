@@ -1,3 +1,4 @@
+import { dateInput } from './dates.js';
 import { localTime, urgency, toCents } from './model.js';
 
 const sum = items => items.reduce((total, item) => total + item.cents, 0);
@@ -53,6 +54,7 @@ export function filterActivities(work, filters = {}) {
   const field = ['due','cents','created','delivered'].includes(filters.sort) ? filters.sort : 'due';
   const result = work.activities.filter(item =>
     (!filters.active || !item.archived)
+    && (!filters.query || matchesText(item.code,filters.query) || matchesText(item.title,filters.query))
     && matchesText(item.code,filters.code) && matchesText(item.title,filters.title)
     && (!filters.category || item.category===filters.category)
     && (!filters.status || item.status===filters.status)
@@ -61,7 +63,7 @@ export function filterActivities(work, filters = {}) {
     && (!filters.priority || item.priority===filters.priority)
     && (!filters.period || (filters.history ? [item.created,item.delivered] : [item.due]).some(date=>date.startsWith(filters.period)))
     && (!filters.corrections || pendingCorrections(work,item.id).length)
-    && (!filters.kanbanMonth || item.status!=='done' || pendingCorrections(work,item.id).length || item.delivered.startsWith(filters.kanbanMonth))
+    && (!filters.hideOlderDone || item.status!=='done' || item.delivered.slice(0,10) >= filters.hideOlderDone)
     && item.cents >= min && item.cents <= max);
   const compare = (a,b) => typeof a[field] === 'number' ? a[field] - b[field] : a[field].localeCompare(b[field]);
   return result.sort((a,b)=>(filters.direction==='desc' ? -1 : 1)*compare(a,b) || a.title.localeCompare(b.title,'pt-BR'));
@@ -88,11 +90,11 @@ export function csv(work, items) {
   };
   const rows = [['Código','Atividade','Categoria','Prazo','Status','Ferramentas','Contas','Valor líquido (BRL)','Cadastro','Entrega','Liberação prevista','Correções']];
   for (const item of items) rows.push([
-    item.code,item.title,work.categories.find(value=>value.id===item.category)?.name,item.due,
+    item.code,item.title,work.categories.find(value=>value.id===item.category)?.name,dateInput(item.due),
     {todo:'A fazer',doing:'Fazendo',done:'Finalizado'}[item.status],
     work.tools.filter(value=>toolIds(work,item).includes(value.id)).map(value=>value.name).join(', '),
     work.accounts.filter(value=>item.accountIds.includes(value.id)).map(value=>value.email).join(', '),
-    (item.cents/100).toFixed(2).replace('.',','),item.created,item.delivered,item.release,
+    (item.cents/100).toFixed(2).replace('.',','),dateInput(item.created),dateInput(item.delivered),dateInput(item.release),
     work.corrections.filter(value=>value.activityId===item.id).map(value=>value.description).join(' | ')
   ]);
   return '\uFEFF' + rows.map(row=>row.map(cell).join(';')).join('\r\n');

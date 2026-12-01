@@ -66,7 +66,7 @@ function missionView(item, date, markBar) {
     ${item.kind !== 'cycle' && !work ? `<button class="sm ghost" data-act="mark" data-id="${item.id}">Onde parei</button>` : ''}</div>`;
 }
 
-export function dashboardView({ state, date, selected, events, reviews, todayItems, plans, focusCard, renderItems, markBar, achievements, streak, expandedIndicators }) {
+export function dashboardView({ state, demoSession, date, selected, events, reviews, todayItems, plans, focusCard, renderItems, markBar, achievements, streak, expandedIndicators }) {
   const professional = report(state.work, date.slice(0,7));
   const reportAcademic = academicIndicators(state, events, reviews, date);
   const current = todayItems();
@@ -109,7 +109,7 @@ export function dashboardView({ state, date, selected, events, reviews, todayIte
   return `<div class="dashboard">
     <section class="card dash-hero theme-routine"><div class="dash-hero-top"><div><p>${longDate.format(parse(date))}</p><h2>${salutation}${name ? ', ' + esc(name) : ''}</h2></div><div class="dash-hero-actions"><button type="button" class="sm today-reset" data-act="dash-date" data-id="today">Hoje</button><span class="dash-icon">${icon('cal', 24)}</span></div></div>
       ${week(selected, date, events)}</section>
-    ${state.demo ? '<div class="card demo-alert row sb"><span>Você está vendo dados de exemplo.</span><button class="sm" data-act="reset">Apagar exemplos</button></div>' : ''}
+    ${demoSession ? '<div class="card demo-alert row sb"><span>Você está vendo uma demonstração temporária.</span><button class="sm" data-act="leave-demo">Remover exemplos e voltar aos meus dados</button></div>' : state.demo ? '<div class="card demo-alert">Este backup já continha dados de exemplo misturados aos estudos. Revise os registros antes de excluir itens.</div>' : ''}
     ${indicators ? `<section aria-label="Indicadores" class="dash-indicators${expandedIndicators ? ' is-expanded' : ''}">${indicators}${hasPlanned ? `<button type="button" class="sm planned-toggle" data-act="toggle-planned" aria-expanded="${expandedIndicators}">${expandedIndicators ? 'Recolher módulos futuros' : 'Ver módulos futuros'} ${icon(expandedIndicators ? 'up' : 'down', 15)}</button>` : ''}</section>` : ''}
     ${main || side ? `<div class="dash-workspace${main && side ? ' with-sidebar' : ''}">${main ? `<div class="dash-primary">${main}</div>` : ''}${side ? `<aside aria-label="Resumo complementar" class="dash-secondary">${side}</aside>` : ''}</div>`
       : indicators ? '' : '<div class="empty">Nenhum cartão visível. Use Personalizar painel para escolher o que aparece aqui.</div>'}

@@ -51,3 +51,20 @@
   .mg-kanban, .mg-charts { grid-template-columns: minmax(0,1fr); }
   .mg-column { min-height: 100px; }
 }
+
+.mg-period, .mg-search { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 14px; }
+.mg-period input { width: 92px; }
+.mg-search > label:first-child { flex: 1 1 220px; }
+.mg-column-total { font-size: .8rem; color: var(--muted); margin: 0 0 10px; }
+.mg-column-total strong { color: var(--ink); }
+.mg-account-groups { display: grid; gap: 10px; }
+.mg-account-group > summary { font-weight: 800; }
+.mg-account-group .mg-charts { margin-top: 10px; }
+.mg-toast { position: fixed; z-index: 75; right: 18px; bottom: 18px; max-width: calc(100% - 36px); background: #59376f; color: white; box-shadow: var(--shadow); border-radius: 12px; padding: 9px 14px; font-size: .82rem; }
+.mg-toast:empty { visibility: hidden; }
+@media (min-width: 900px) {
+  .mg-metrics-primary { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (max-width: 899px) {
+  .mg-toast { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+}

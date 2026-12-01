@@ -12,9 +12,9 @@ Aplicativo de organização pessoal com visão geral personalizável, agenda int
 ## MeuGuru
 
 - Em **Trabalho → MeuGuru**, selecione mês e ano para examinar a produção, a média por entrega e os gráficos. Prazos atuais e correções pendentes continuam visíveis ao consultar outro período.
-- Em **Minhas atividades** ou **+ Novo**, cadastre título, prazo local e valor líquido. Os detalhes opcionais incluem categorias, links, contas e checklist. Use **Categorias** para criar ou renomear categorias.
-- Arraste cartões entre as colunas ou use o seletor de status. Confirme a entrega efetiva ao finalizar. A previsão inicial usa sete dias corridos mantendo o horário local. Reabrir uma entrega retira seu valor do produzido e registra as datas anteriores no histórico.
-- Em **Contas de IA**, adicione ferramentas e associe vários e-mails a uma atividade. Contas inativas permanecem no histórico. Guarde senhas, chaves, tokens e cookies fora do aplicativo.
+- Em **Minhas atividades** ou **+ Novo**, cadastre título, prazo local no formato DD/MM/AAAA HH:MM e valor líquido. Os detalhes opcionais incluem categorias, links, contas e checklist. Use **Categorias** para criar ou renomear categorias.
+- Pesquise pelo título ou código acima do Kanban, veja o total dos cartões por coluna e, se quiser, oculte as entregas anteriores ao dia atual. O histórico continua disponível. Arraste cartões entre as colunas ou use o seletor de status. Confirme a entrega efetiva ao finalizar. A previsão inicial usa sete dias corridos mantendo o horário local. Reabrir uma entrega retira seu valor do produzido e registra as datas anteriores no histórico.
+- Em **Contas de IA**, adicione ferramentas e associe vários e-mails a uma atividade. Expanda as contas por ferramenta e use **Copiar e-mail**. Contas inativas permanecem no histórico. Guarde senhas, chaves, tokens e cookies fora do aplicativo.
 - Em **Histórico**, consulte um mês ou ano por cadastro ou entrega e exporte CSV com os filtros ativos. Os arquivos CSV e JSON podem conter links, e-mails e valores. Guarde-os em local privado.
 - Correções ficam vinculadas à entrega, sem nova cobrança automática. Valores com data de liberação prevista atingida ainda dependem de confirmação na plataforma. Alertas de prazo são atualizados enquanto a página está aberta.
 
@@ -58,6 +58,8 @@ O [inventário do protótipo](docs/inventario.md) registra os fluxos usados como
 ## Backups e migração
 
 Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no celular, use **Exportar backup** para salvar um JSON da sessão. Para restaurar, use **Importar backup**, selecione o JSON e confirme a substituição. Exporte uma cópia dos dados atuais antes de importar outro arquivo.
+
+**Carregar dados de exemplo** abre uma demonstração isolada na aba. Use **Remover exemplos e voltar aos meus dados** ou recarregue a página para voltar aos registros pessoais. Backups antigos que já misturaram exemplos e registros de estudo precisam de revisão individual antes de excluir itens.
 
 Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru. A aplicação importa backups dos esquemas 1, 2, 3 e 4. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 4 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 

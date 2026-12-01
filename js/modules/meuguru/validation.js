@@ -38,5 +38,6 @@ export function validateWork(work) {
   const prefs = work.preferences;
   if (!record(prefs,{view:value=>['kanban','list'].includes(value),goal:number,attention:number,urgent:number})
     || prefs.urgent <= 0 || prefs.attention <= prefs.urgent) invalid();
-  return work;
+  if (prefs.hideOlderDone !== undefined && !bool(prefs.hideOlderDone)) invalid();
+  return { ...work, preferences: { hideOlderDone: false, ...prefs } };
 }

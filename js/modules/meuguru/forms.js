@@ -1,3 +1,4 @@
+import { dateInput, months, parseDateInput } from './dates.js';
 import { esc } from '../../core/utils.js';
 import { priorities, localTime } from './model.js';
 
@@ -10,6 +11,25 @@ export const field = (label, name, value = '', type = 'text', options = '') =>
   `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${options}></label>`;
 export const select = (label,name,options,selected,empty) =>
   `<label>${label}<select name="${name}">${picker(options,selected,empty)}</select></label>`;
+export const dateField = (label,name,value,required=false) =>
+  field(label + ' (DD/MM/AAAA HH:MM)',name,dateInput(value),'text',
+    'data-local-date placeholder="DD/MM/AAAA HH:MM"' + (required ? ' required' : ''));
+
+export function periodFields(value, { optional=false, annual=false, dashboard=false } = {}) {
+  const [year,month] = value.split('-');
+  const attrs = dashboard ? 'data-mg="period"' : '';
+  return `<label>Mês<select name="periodMonth" ${attrs}>${picker(months,month,optional || annual ? 'Todos os meses' : '')}</select></label>
+    ${field('Ano','periodYear',year,'number',`min="1000" max="9999" step="1" ${attrs}`) }`;
+}
+
+export function readPeriod(form, { annual=false, fallback='' } = {}) {
+  const year = form.get('periodYear') || '';
+  const month = form.get('periodMonth') || '';
+  if (!/^\d{4}$/.test(year) || Number(year)<1000) return fallback;
+  if (!month && annual) return year;
+  return months.some(([id])=>id===month) ? year+'-'+month : fallback;
+}
+
 const textarea = (label,name,value='') => `<label>${label}<textarea name="${name}">${esc(value)}</textarea></label>`;
 const checks = (label,name,items,selected) => `<fieldset class="mg-checks"><legend>${label}</legend>${items.length ? items.map(([id,text])=>`<label><input type="checkbox" name="${name}" value="${esc(id)}"${selected.includes(id)?' checked':''}> ${esc(text)}</label>`).join('') : '<p class="muted small">Nenhum registro disponível.</p>'}</fieldset>`;
 
@@ -24,7 +44,9 @@ export function dialog(title, content, submit, label = 'Salvar') {
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault();
     try {
-      submit(new FormData(event.currentTarget));
+      const data = new FormData(event.currentTarget);
+      for (const field of event.currentTarget.querySelectorAll('[data-local-date]')) data.set(field.name,parseDateInput(field.value));
+      submit(data);
       panel.close();
     } catch (error) {
       panel.querySelector('.mg-error').textContent = error.message;
@@ -43,10 +65,10 @@ export function activityForm(work, item, duplicate, submit) {
   const toolName = id => work.tools.find(tool=>tool.id===id)?.name || '';
   const panel = dialog(title,`<div class="mg-form-grid">
     ${field('Título','title',data.title,'text','required maxlength="200"')}
-    ${field('Prazo de entrega','due',data.due,'datetime-local','required')}
+    ${dateField('Prazo de entrega','due',data.due,true)}
     ${field('Valor líquido (R$)','value',item ? (item.cents/100).toFixed(2).replace('.',',') : '', 'text','inputmode="decimal" required placeholder="0,00"')}
   </div>
-  <details${item?' open':''}><summary>Mais detalhes</summary><div class="mg-form-grid">
+  <details${item && !duplicate?' open':''}><summary>Mais detalhes</summary><div class="mg-form-grid">
     ${field('Código','code',duplicate?'':data.code)}
     ${select('Categoria','category',choices(work.categories),data.category,'Sem categoria')}
     ${select('Prioridade','priority',Object.entries(priorities),data.priority || 'normal')}
@@ -82,9 +104,9 @@ export function accountForm(work, item, submit) {
 export function correctionForm(item, submit) {
   dialog(item?'Editar correção':'Registrar correção', `<div class="mg-form-grid">
     ${field('Descrição','description',item?.description,'text','required')}
-    ${field('Solicitada em','requested',item?.requested || localTime(),'datetime-local','required')}
-    ${field('Prazo','due',item?.due,'datetime-local','required')}
+    ${dateField('Solicitada em','requested',item?.requested || localTime(),true)}
+    ${dateField('Prazo','due',item?.due,true)}
     ${select('Status','status',[['open','Pendente'],['done','Concluída']],item?.status || 'open')}
-    ${field('Concluída em (opcional)','done',item?.done,'datetime-local')}
+    ${dateField('Concluída em (opcional)','done',item?.done)}
   </div>${textarea('Observações','notes',item?.notes)}`,form=>submit(Object.fromEntries(form)));
 }

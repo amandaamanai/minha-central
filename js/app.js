@@ -9,7 +9,7 @@ import { createView as configuracoesView } from './modules/configuracoes/view.js
 import { createView as conquistasView } from './modules/conquistas/view.js';
 import { createView as progressoView } from './modules/progresso/view.js';
 import { createView as calendarioView } from './modules/calendario/view.js';
-import { collections, emptyState } from './core/state.js';
+import { emptyState } from './core/state.js';
 import { createStorage, exportBackup, importBackup } from './core/storage.js';
 import { createRouter } from './core/router.js';
 import { uid, esc, pad, parse, today, addDays, diff, fmt, fmtFull, rel, safeUrl, hm, pct } from './core/utils.js';
@@ -41,7 +41,7 @@ const $bar=document.getElementById('bar'),$title=document.getElementById('pageTi
 
 /* ---------- helpers ---------- */
 /* ---------- estado ---------- */
-let S = emptyState();
+let S = emptyState(), personalState = null;
 const storage = createStorage({
   getItem: key => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value)
@@ -78,6 +78,7 @@ function setSync(message) {
   $sync.dataset.status = message.startsWith('Falha') ? 'error' : 'ready';
 }
 function persist() {
+  if (personalState) return;
   try {
     const unlocked = unlockedAchievements();
     if (!S.demo) {
@@ -95,22 +96,33 @@ function persist() {
 function dataError(message) {
   modal('Dados', [], 'Entendi', () => {}, { text: message });
 }
+function showState(next) {
+  S = next;
+  knownAchievements = unlockedAchievements();
+  selSubj = null;
+  focusSel = { area: 'uni', subj: '' };
+  P = null;
+  M = null;
+  render();
+}
 function replaceState(next, confirmed = false) {
+  if (personalState) return;
   try {
     if (confirmed) storage.restore(next);
     else storage.save(next);
-    S = next;
-    knownAchievements = unlockedAchievements();
-    selSubj = null;
-    focusSel = { area: 'uni', subj: '' };
-    P = null;
-    M = null;
+    showState(next);
     setSync('Salvo neste navegador');
-    render();
   } catch (error) {
     setSync('Falha ao restaurar os dados');
     setTimeout(() => dataError('A restauração falhou. ' + error.message));
   }
+}
+function leaveDemo() {
+  if (!personalState) return;
+  const previous = personalState;
+  personalState = null;
+  showState(previous.state);
+  setSync(previous.status);
 }
 function downloadBackup() {
   try {
@@ -377,6 +389,7 @@ function vGuia(){
   </div>`;
 }
 function demo(){
+  if (personalState) return;
   const t=today(),mk=(n,studiedAgo,next,ease,k)=>({id:uid(),name:n,url:'',studied:studiedAgo==null?null:addDays(t,-studiedAgo),rev:next!=null?{n:k||0,ease:ease||2.3,interval:Math.max(1,studiedAgo||1),next:addDays(t,next)}:null,revs:[]});
   const mkS=(area,name,color,exam,topics,links)=>({id:uid(),area,name,color,exam:exam||'',topics,links:links||[]});
   const calc=mkS('uni','Cálculo II','#2D5BE3',addDays(t,24),[mk('Integrais por partes',5,0,2.3,1),mk('Integrais trigonométricas',3,2),mk('Séries numéricas',null),mk('Teste da razão',null)],[{id:uid(),title:'Playlist de Cálculo II',url:'https://www.youtube.com',kind:'Videoaula'}]);
@@ -385,10 +398,10 @@ function demo(){
   const rl=mkS('con','Raciocínio Lógico','#0E8AA8','',[mk('Proposições',6,0,2.3,1),mk('Tabela-verdade',null),mk('Diagramas lógicos',null)]);
   const dc=mkS('con','Direito Constitucional','#7A4FD6','',[mk('Direitos fundamentais',1,2),mk('Organização do Estado',null)]);
   port.weight=5;rl.weight=3;dc.weight=4;port.topics[0].weight=5;
-  const example={...emptyState(),work:S.work,dashboard:S.dashboard,sidebarCollapsed:S.sidebarCollapsed,demo:true,cycleStart:addDays(t,-3),
+  const example={...emptyState(),dashboard:structuredClone(S.dashboard),sidebarCollapsed:S.sidebarCollapsed,demo:true,cycleStart:addDays(t,-3),
     errors:[{id:uid(),area:'con',subj:port.id,date:addDays(t,-2),topic:'Crase',what:'Uso de crase antes de pronome possessivo',why:'Confundi conceitos',fix:'Rever regra de crase com possessivos femininos',resolved:false},{id:uid(),area:'con',subj:rl.id,date:addDays(t,-1),topic:'Tabela-verdade',what:'Negação de proposição composta',why:'Erro de atenção',fix:'',resolved:false},{id:uid(),area:'uni',subj:calc.id,date:addDays(t,-3),topic:'Integral por partes',what:'Escolha errada de u e dv',why:'Não sabia o conteúdo',fix:'Regra LIATE e 5 exercícios',resolved:true}],
     mocks:[{id:uid(),date:addDays(t,-6),name:'Simulado 1',banca:'FGV',total:40,correct:24,minutes:120,limit:180},{id:uid(),date:addDays(t,-2),name:'Simulado 2',banca:'Cebraspe',total:40,correct:29,minutes:150,limit:180}],
-    settings:S.settings,subjects:[calc,fis,port,rl,dc],
+    settings:{...S.settings,displayName:''},subjects:[calc,fis,port,rl,dc],
     tasks:[{id:uid(),area:'uni',subj:calc.id,title:'Lista 4 de integrais',due:addDays(t,2),notes:'Entregar impressa',done:false},{id:uid(),area:'uni',subj:fis.id,title:'Relatório do laboratório',due:addDays(t,9),notes:'',done:false},{id:uid(),area:'con',subj:port.id,title:'Simulado de Português',due:addDays(t,5),notes:'',done:false}],
     sessions:[[6,'uni',calc,90],[5,'con',port,120],[4,'con',rl,60],[3,'uni',fis,45],[3,'con',port,90],[2,'uni',calc,100],[1,'con',dc,150],[1,'uni',calc,40],[0,'con',rl,45]].map(x=>({id:uid(),date:addDays(t,-x[0]),area:x[1],subj:x[2].id,min:x[3]})),
     questions:[[5,'con',port,20,14],[4,'con',rl,15,8],[2,'uni',calc,10,7],[1,'con',dc,25,21],[0,'con',rl,10,6]].map(x=>({id:uid(),date:addDays(t,-x[0]),area:x[1],subj:x[2].id,total:x[3],correct:x[4],banca:x[1]==='con'?(x[2]===port?'FGV':'Cebraspe'):''}))};
@@ -398,7 +411,9 @@ function demo(){
   example.tasks.push({id:uid(),area:'uni',subj:fis.id,title:'Exercícios de Lei de Gauss',due:today(),notes:'',done:false,period:'noite',mark:{kind:'list',at:7,total:20}});
   calc.grades=[{id:uid(),name:'Prova 1',weight:1,score:6.5},{id:uid(),name:'Prova 2',weight:1,score:null}];calc.absences=4;calc.absLimit=15;
   fis.grades=[{id:uid(),name:'Prova 1',weight:2,score:8},{id:uid(),name:'Prova final',weight:3,score:null}];fis.absences=2;fis.absLimit=12;
-  replaceState(example);
+  personalState = {state:S,status:$sync.textContent};
+  showState(example);
+  setSync('Demonstração temporária');
 }
 
 /* ---------- views ---------- */
@@ -492,7 +507,7 @@ function periodBlocks(items) {
 function vHoje() {
   const date = today(), reviews = dueList(), plans = planMap();
   return dashboardView({
-    state: S, date, selected: dashboardDate, events: events(), reviews, plans,
+    state: S, demoSession: Boolean(personalState), date, selected: dashboardDate, events: events(), reviews, plans,
     todayItems: () => todayItems(date, plans, reviews), renderItems: periodBlocks,
     focusCard, markBar, achievements: achievementViews.achData(), streak: streak(), expandedIndicators
   });
@@ -559,6 +574,7 @@ const state = () => S;
 const events = () => [...academicEvents(S, nextReview), ...workEvents(S.work)];
 const professional = createWork({ state, route: () => tab, render, commit: work => {
   try {
+    if (personalState) { S.work = work; return false; }
     storage.save({ ...S, work });
     S.work = work;
     setSync('Salvo neste navegador');
@@ -573,7 +589,7 @@ const achievementViews = conquistasView({ state, streak });
 const { vConq } = achievementViews;
 const unlockedAchievements = () => new Set(achievementViews.achData().filter(item => item.ok).map(item => item.n));
 let knownAchievements = unlockedAchievements();
-const { vSet, backupView } = configuracoesView({ state });
+const { vSet, backupView } = configuracoesView({ state, isDemo: () => Boolean(personalState) });
 
 const studyRoutes = {
   plano: ['uni','plan'], 'erros-universidade': ['uni','err'],
@@ -663,10 +679,11 @@ document.addEventListener('click',e=>{
       break;
     case 'review-one': reviewNow(id); break;
     case 'go':location.hash='#'+id;break;
-    case 'backup-export':downloadBackup();break;
-    case 'backup-import':document.getElementById('backup-file').click();break;
-    case 'demo':if(!S.demo&&collections.some(key=>S[key].length))confirmBox('Os dados de exemplo vão substituir tudo o que está cadastrado.','Substituir',demo);else demo();break;
-    case 'reset':confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work},true));break;
+    case 'backup-export':if(!personalState)downloadBackup();break;
+    case 'backup-import':if(!personalState)document.getElementById('backup-file').click();break;
+    case 'demo': demo(); break;
+    case 'leave-demo': leaveDemo(); break;
+    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work},true));break;
     case 'log-time':timeForm(ar,id);break;
     case 'log-q':questForm(ar,id);break;
     case 'review':{const x=T();if(x&&isDue(x.t,x.s)){applyReview(x.t,x.s,+b.dataset.r);persist();render()}break}

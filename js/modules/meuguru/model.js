@@ -7,7 +7,7 @@ const tools = ['ChatGPT','Claude','Gemini','Perplexity','DeepSeek','Copilot','Ou
 const options = names => names.map((name, index) => ({ id: 'preset-' + index, name }));
 export const emptyWork = () => ({
   activities: [], categories: options(categories), tools: options(tools), accounts: [], corrections: [], history: [],
-  preferences: { view: 'kanban', goal: 0, attention: 24, urgent: 6 }
+  preferences: { view: 'kanban', hideOlderDone: false, goal: 0, attention: 24, urgent: 6 }
 });
 
 export const localTime = (date = new Date()) => ymd(date) + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());

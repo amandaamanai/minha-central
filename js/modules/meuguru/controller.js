@@ -1,5 +1,5 @@
 import { esc } from '../../core/utils.js';
-import { activityForm, accountForm, correctionForm, dialog, field } from './forms.js';
+import { activityForm, accountForm, correctionForm, dateField, dialog, field, readPeriod } from './forms.js';
 import { accountsPage, activityPage, currentMonth, dashboard, detailBody, historyMetrics, historySummary, results } from './view.js';
 import { addOption, archiveActivity, changeStatus, correction, localTime, removeActivity, reviseRelease, saveAccount, saveActivity, saveChecklist, statuses, toCents, urgency } from './model.js';
 import { csv, filterActivities } from './report.js';
@@ -9,18 +9,26 @@ export const workRoutes = ['meuguru','meuguru-atividades','ia','historico-meugur
 export function createWork({ state, commit, route, render }) {
   const work = () => state().work;
   const history = () => route() === 'historico-meuguru';
-  let filters = {}, archiveFilters = {}, month = currentMonth(), selected = '', dragged = '', message = '';
+  let filters = {}, archiveFilters = {}, month = currentMonth(), selected = '', dragged = '', toastTimer;
+  const expanded = new Set();
+  const toast = document.createElement('div');
+  toast.className = 'mg-toast';
+  toast.setAttribute('role','status');
+  document.body.append(toast);
+  function notify(message) {
+    clearTimeout(toastTimer);
+    toast.textContent = message;
+    toastTimer = setTimeout(()=>{ toast.textContent = ''; },3500);
+  }
   const activeFilters = () => history() ? archiveFilters : filters;
   const find = (data,id) => data.activities.find(item=>item.id===id);
   const panel = () => document.querySelector('#mg-detail');
   function update(operation, feedback = 'Alteração salva neste navegador.') {
     const next = structuredClone(work());
     operation(next);
-    commit(next);
-    message = feedback;
+    const saved = commit(next);
     render();
-    const status = document.querySelector('#mg-feedback');
-    if (status) status.textContent = feedback;
+    notify(saved === false ? 'Alteração temporária na demonstração.' : feedback);
     const detail = panel();
     const activity = selected && find(work(),selected);
     if (detail && activity) detail.querySelector('.mg-dialog-body').innerHTML = detailBody(work(),activity);
@@ -47,7 +55,7 @@ export function createWork({ state, commit, route, render }) {
     if (!item || status === item.status) return;
     const apply = options => update(data=>changeStatus(data,find(data,id),status,options));
     if (status === 'done') {
-      dialog('Confirmar entrega',field('Data e horário da entrega efetiva','delivered',localTime(),'datetime-local','required'),
+      dialog('Confirmar entrega',dateField('Data e horário da entrega efetiva','delivered',localTime(),true),
         form=>apply({delivered:form.get('delivered')}),'Finalizar');
     } else if (item.status === 'done') {
       confirm('Reabrir entrega','O valor deixará de contar como produzido e a previsão de liberação será removida. A entrega anterior permanece no histórico.',
@@ -103,12 +111,12 @@ export function createWork({ state, commit, route, render }) {
           form=>update(data=>addOption(data.tools,form.get('name')))); break;
       case 'account':
         accountForm(work(),id && work().accounts.find(account=>account.id===id),
-          input=>update(data=>saveAccount(data,input,id || undefined),'Conta salva neste navegador.')); break;
+          input=>{ expanded.add(input.toolId); update(data=>saveAccount(data,input,id || undefined),'Conta salva neste navegador.'); }); break;
       case 'toggle-account':
         update(data=>{const account=data.accounts.find(account=>account.id===id);account.active=!account.active;}); break;
       case 'correction': case 'edit-correction': openCorrection(id,action==='edit-correction'); break;
       case 'release':
-        dialog('Ajustar previsão de liberação',field('Previsão','release',item.release,'datetime-local','required'),
+        dialog('Ajustar previsão de liberação',dateField('Previsão','release',item.release,true),
           form=>update(data=>reviseRelease(data,find(data,id),form.get('release')))); break;
       case 'view':
         update(data=>{data.preferences.view=data.preferences.view==='kanban'?'list':'kanban';}); break;
@@ -126,14 +134,28 @@ export function createWork({ state, commit, route, render }) {
     }
   }
   function feedback(error) {
-    const target=document.querySelector('#mg-feedback');
-    if (target) target.textContent=error.message;
-    else dialog('MeuGuru',`<p class="mg-error">${esc(error.message)}</p>`,()=>{},'Fechar');
+    notify(error.message);
   }
   document.addEventListener('click',event=>{
     const button=event.target.closest('button[data-mg]');
     if (!button) return;
     document.querySelector('#quickMenu').open=false;
+    if (button.dataset.mg==='copy-email') {
+      const account=work().accounts.find(item=>item.id===button.dataset.id);
+      if (!account) return;
+      Promise.resolve().then(()=>navigator.clipboard.writeText(account.email))
+        .then(()=>notify('E-mail copiado.'))
+        .catch(()=>{
+          const email=button.closest('section').querySelector('[data-account-email]');
+          const selection=window.getSelection();
+          const range=document.createRange();
+          range.selectNodeContents(email);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          notify('E-mail selecionado. Copie pelo teclado ou pelo menu de contexto.');
+        });
+      return;
+    }
     try { handle(button.dataset.mg,button.dataset.id); } catch(error) { feedback(error); }
   });
   document.addEventListener('change',({target})=>{
@@ -144,14 +166,24 @@ export function createWork({ state, commit, route, render }) {
         target.value=find(work(),id).status;
         setStatus(id,status);
       }
-      if (mg==='month' && /^\d{4}-\d\d$/.test(target.value)) { month=target.value; render(); }
+      if (mg==='period') {
+        const values=new FormData();
+        for (const field of target.closest('.mg-period').querySelectorAll('[data-mg="period"]')) values.set(field.name,field.value);
+        const next=readPeriod(values);
+        if (next) { month=next; render(); }
+      }
+      if (mg==='hide-older') update(data=>{data.preferences.hideOlderDone=target.checked;});
       if (mg==='checklist') update(data=>saveChecklist(data,find(data,id),Number(index),target.checked));
     } catch(error) { feedback(error); }
   });
   document.addEventListener('input',({target})=>{
     const form=target.closest('#mg-filters');
     if (!form) return;
-    const options=Object.fromEntries(new FormData(form));
+    const data=new FormData(form);
+    const options=Object.fromEntries(data);
+    options.period=readPeriod(data,{annual:true});
+    delete options.periodMonth;
+    delete options.periodYear;
     if (history()) archiveFilters=options;
     else filters=options;
     document.querySelector('#mg-results').innerHTML=results(work(),options,history(),currentMonth());
@@ -160,6 +192,12 @@ export function createWork({ state, commit, route, render }) {
       document.querySelector('#mg-history-metrics').innerHTML=historyMetrics(work(),options,currentMonth());
     }
   });
+  document.addEventListener('toggle',({target})=>{
+    const group=target.dataset?.toolGroup;
+    if (!group || !target.isConnected) return;
+    if (target.open) expanded.add(group);
+    else expanded.delete(group);
+  },true);
   document.addEventListener('submit',event=>{ if (event.target.id==='mg-filters') event.preventDefault(); });
   document.addEventListener('dragstart',event=>{
     const card=event.target.closest('[data-drag-id]');
@@ -190,8 +228,8 @@ export function createWork({ state, commit, route, render }) {
     }
   },15000);
   return {
-    view: page => `<div class="mg"><p id="mg-feedback" class="mg-feedback" role="status">${esc(message)}</p>${
-      page==='ia' ? accountsPage(work()) : page==='meuguru-atividades'||page==='historico-meuguru'
+    view: page => `<div class="mg">${
+      page==='ia' ? accountsPage(work(),expanded) : page==='meuguru-atividades'||page==='historico-meuguru'
       ? activityPage(work(),activeFilters(),history(),currentMonth()) : dashboard(work(),month,page)
     }</div>`,
     openDetails
