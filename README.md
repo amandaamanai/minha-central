@@ -23,14 +23,16 @@ Aplicativo de organização pessoal com visão geral personalizável, agenda int
 Em **Trabalho → Ganhos e recebimentos**, use **Resumo**, **Liberações**, **Saques**, **Calendário**, **Metas** e **Histórico**. O resumo separa os fluxos do período dos saldos atuais.
 
 1. Finalize uma atividade no MeuGuru e registre a data efetiva de entrega. As entregas cadastradas antes da Fase 04 entram na conferência com sua previsão, que pode ser ajustada mediante justificativa.
-2. Em **Liberações**, confirme uma entrega por vez ou selecione várias com a mesma data efetiva. Se houver diferença no valor, informe o valor confirmado e o motivo. O valor original da atividade continua no histórico.
-3. Em **Saques**, registre uma solicitação já feita na plataforma usando os valores disponíveis. Selecione todas as atividades ou apenas algumas e edite o valor por atividade para sacar parcialmente.
-4. Confirme o recebimento efetivo por saque. Os valores parciais mantêm o restante pendente. Um valor acima do saldo exige observação e fica sinalizado como divergência, com a quantia excedente separada da alocação da atividade.
+2. Em **Liberações**, confirme uma entrega por vez ou selecione várias com a mesma data efetiva. Se houver diferença no valor, informe o valor confirmado e o motivo. Excedentes ficam em conferência e fora do saldo sacável. O valor original da atividade continua no histórico.
+3. Em **Saques**, registre uma solicitação já feita na plataforma usando os valores disponíveis. Use **Registrar saque integral** para preencher todas as atividades e os valores disponíveis. Ajuste as alocações quando quiser registrar um saque parcial.
+4. Confirme o recebimento efetivo por saque. Os valores parciais mantêm o restante pendente. Um valor acima do saldo exige observação. A diferença permanece no histórico, separada dos valores conciliados. Para corrigir a data de uma solicitação, estorne o recebimento se houver, cancele a solicitação com justificativa e registre novamente com a data correta.
 5. Cancele o saldo pendente ou estorne uma confirmação com justificativa. As alocações e o histórico são preservados. Atividades com liberação vinculada podem ser arquivadas. Alterações do valor original, reabertura e exclusão ficam bloqueadas para preservar os vínculos.
 
-O calendário apresenta totais separados por tipo de evento. Em **Calendário** ou na **Agenda integrada**, ative os tipos que deseja ver também na agenda. Previsões financeiras ficam fora da Próxima missão. Em **Metas**, configure valores por mês e os dias habituais de trabalho. Em **Histórico**, use os filtros e exporte CSVs separados de atividades, saques e recebimentos.
+O calendário apresenta totais separados por tipo de evento e atalhos para as previsões de 7, 15 e 30 dias. Em **Calendário** ou na **Agenda integrada**, ative os tipos que deseja ver também na agenda. Previsões financeiras ficam fora da Próxima missão. Em **Metas**, configure valores por mês e os dias habituais de trabalho, copie a configuração do mês anterior e compare a projeção estatística com o saldo de saques previstos. Em **Histórico**, use os filtros e exporte CSVs separados de atividades, saques e recebimentos.
 
 Os registros são manuais e locais. A Minha Central guarda o destino em texto opcional, sem conectar à plataforma ou a bancos. O histórico de saques e estornos permite reconciliar os valores. Cada recebimento tem um identificador estável para futura integração bancária. Proteja os CSVs e o backup JSON, que podem conter dados financeiros.
+
+As capturas da Fase 04 foram feitas com um relógio simulado em 06/01/2027 para verificar uma entrega de dezembro com liberação em janeiro. As telas publicadas usam a data e o horário do dispositivo.
 
 ## Tecnologias
 

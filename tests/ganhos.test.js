@@ -4,8 +4,8 @@ import { emptyState } from '../js/core/state.js';
 import { createStorage, importBackup, exportBackup, STORAGE_KEY } from '../js/core/storage.js';
 import { saveActivity, changeStatus, correction, releaseDate } from '../js/modules/meuguru/model.js';
 import { selectMission } from '../js/modules/dashboard/data.js';
-import { activityBalance, adjustForecast, cancelWithdrawal, confirmReceipt, confirmReleases, confirmedReceiptEntries, recordDivergence, recordWithdrawal, reverseReceipt, reverseRelease, saveGoals, withdrawalBalance } from '../js/modules/ganhos/model.js';
-import { financeAgenda, goalProgress, ledger, queryLedger, series, totals } from '../js/modules/ganhos/report.js';
+import { activityBalance, adjustForecast, cancelWithdrawal, confirmReceipt, confirmReleases, confirmedReceiptEntries, recordDivergence, recordWithdrawal, reverseReceipt, reverseRelease, saveGoals, withdrawalBalance, shortcutRange, copyPreviousGoals } from '../js/modules/ganhos/model.js';
+import { financeAgenda, goalProgress, ledger, queryLedger, series, totals, upcomingFinance } from '../js/modules/ganhos/report.js';
 
 const created='2026-12-28T10:00', delivered='2026-12-29T15:00', released='2027-01-05T15:00', requested='2027-01-06T12:00', now='2027-01-07T15:00';
 const add = (state, value='40,00', title='Atividade') => {
@@ -88,8 +88,10 @@ test('recebimento divergente registra valor real e vincula apenas o saldo solici
   assert.throws(()=>receive(state,request,1700),/Justifique/);
   const receipt=receive(state,request,1700,'Crédito de R$ 2,00 a conferir');
   assert.equal(receipt.applied,1500);
+  assert.equal(receipt.cents,1700);
+  assert.equal(confirmedReceiptEntries(f)[0].unreconciledCents,200);
   const result=totals(state.work,f,'2027-01-01','2027-01-31',now);
-  assert.deepEqual([result.received,result.available,result.pending,result.divergent],[1700,2500,0,1]);
+  assert.deepEqual([result.received,result.available,result.pending,result.divergent],[1500,2500,0,1]);
   assert.equal(ledger(state.work,f,now).find(item=>item.id===receipt.id).status,'Em divergência');
 });
 
@@ -154,4 +156,51 @@ test('migra fase 03 sem confirmar liberação e salva o livro de forma atômica'
   assert.equal(store.load().finance.releases.length,0);
   fail=false; store.save(state);
   assert.deepEqual(store.load(),state);
+});
+
+test('chaves da operação impedem a repetição de saque e recebimento mesmo com saldo livre',()=>{
+  const state=emptyState(),item=add(state),f=state.finance;
+  release(state,item);
+  const request={at:requested,expected:'2027-01-06',allocations:[line(item,1500)],operationId:'um-saque'};
+  const record=recordWithdrawal(f,state.work,request,now);
+  assert.throws(()=>recordWithdrawal(f,state.work,request,now),/já foi registrado/);
+  assert.throws(()=>confirmReceipt(f,record,{at:'2027-01-06T11:59',cents:500},now),/a partir da solicitação/);
+  const receipt={at:'2027-01-06T12:00',cents:500,operationId:'um-recebimento'};
+  confirmReceipt(f,record,receipt,now);
+  assert.throws(()=>confirmReceipt(f,record,receipt,now),/já foi registrado/);
+  assert.equal(withdrawalBalance(f,record).pending,1000);
+  assert.equal(activityBalance(f,item,now).available,2500);
+});
+
+test('divergência na liberação não acrescenta excedente ao saldo sacável',()=>{
+  const state=emptyState(),item=add(state);
+  release(state,item,4500,'Valor da plataforma em conferência');
+  const report=totals(state.work,state.finance,'2027-01-01','2027-01-31',now);
+  assert.deepEqual([report.available,report.divergent,report.excess],[4000,1,500]);
+  assert.throws(()=>withdraw(state,line(item,4500)),/saldo disponível/);
+  assert.equal(ledger(state.work,state.finance,now).find(row=>row.type==='release').cents,4500);
+});
+
+test('atalhos e cópia de metas funcionam na virada do ano',()=>{
+  assert.deepEqual(shortcutRange('week','2027-01-01'),{start:'2026-12-28',end:'2027-01-03'});
+  assert.deepEqual(shortcutRange('previous','2027-01-01'),{start:'2026-12-01',end:'2026-12-31'});
+  assert.deepEqual(shortcutRange('month','2028-02-11'),{start:'2028-02-01',end:'2028-02-29'});
+  const {finance}=emptyState();
+  saveGoals(finance,'2026-12',{daily:100,weekly:300,monthly:1500,receipt:700},[1,3]);
+  copyPreviousGoals(finance,'2027-01-15');
+  assert.deepEqual(finance.goals[1],{...finance.goals[0],month:'2027-01'});
+  assert.notEqual(finance.goals[1].weekdays,finance.goals[0].weekdays);
+});
+
+test('janelas do calendário separam previsões de liberação e recebimento',()=>{
+  const rows=[
+    {type:'forecast',date:'2027-01-06',cents:4000},
+    {type:'pending',date:'2027-01-06',cents:4000},
+    {type:'pending',date:'2027-01-06',cents:1500,expectedReceipt:true},
+    {type:'withdrawal',date:'2027-01-06',cents:1500},
+    {type:'receipt',date:'2027-01-06',cents:1500},
+    {type:'forecast',date:'2027-01-15',cents:2500}
+  ];
+  assert.deepEqual(upcomingFinance(rows,'2027-01-06',7),{release:4000,receipt:1500});
+  assert.deepEqual(upcomingFinance(rows,'2027-01-06',15),{release:6500,receipt:1500});
 });

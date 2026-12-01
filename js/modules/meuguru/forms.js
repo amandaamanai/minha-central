@@ -56,14 +56,21 @@ export function dialog(title, content, submit, label = 'Salvar') {
   const focus = document.activeElement;
   panel.querySelector('[data-close]').onclick = () => panel.close();
   panel.addEventListener('input',()=>{ panel.querySelector('.mg-error').textContent=''; });
+  let submitting = false;
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault();
+    if (submitting || !panel.open) return;
+    submitting = true;
+    const button = panel.querySelector('[type=submit]');
+    button.disabled = true;
     try {
       const data = new FormData(event.currentTarget);
       for (const field of event.currentTarget.querySelectorAll('[data-local-date]')) data.set(field.name,parseDateInput(field.value));
       submit(data);
       panel.close();
     } catch (error) {
+      submitting = false;
+      button.disabled = false;
       panel.querySelector('.mg-error').textContent = error.message;
     }
   };

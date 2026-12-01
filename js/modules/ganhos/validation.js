@@ -1,4 +1,4 @@
-import { validDay, positive, sum, allocatedBalances } from './model.js';
+import { validDay, positive, sum, allocatedBalances, reconciledRelease } from './model.js';
 import { validTime } from '../meuguru/model.js';
 
 const id = value => typeof value==='string' && /^[a-z0-9_-]{1,128}$/i.test(value);
@@ -32,7 +32,7 @@ export function validateFinance(finance,work) {
     assert(positive(item.cents)&&validTime(item.at)&&validDay(item.expected)&&item.expected>=item.at.slice(0,10)&&end(item.cancelledAt,item.at)&&text(item.notes)&&text(item.destination));
     assert(Array.isArray(item.allocations)&&item.allocations.length&&item.allocations.every(line=>{
       const release = releaseMap.get(line?.releaseId);
-      return release && release.activityId===line.activityId && release.at<=item.at && (!release.reversedAt || release.reversedAt>=item.at) && positive(line.cents)&&line.cents<=release.cents;
+      return release && release.activityId===line.activityId && release.at<=item.at && (!release.reversedAt || release.reversedAt>=item.at) && positive(line.cents)&&line.cents<=reconciledRelease(release);
     }));
     assert(distinct(item.allocations.map(line=>line.activityId)) && sum(item.allocations)===item.cents);
   }
@@ -46,7 +46,7 @@ export function validateFinance(finance,work) {
   for (const activity of work.activities) {
     const balance = allocatedBalances(finance,activity.id);
     const current = releases.find(item=>item.activityId===activity.id&&!item.reversedAt);
-    assert(balance.pending+balance.received<=(current?.cents||0),'Os vínculos financeiros excedem a liberação confirmada.');
+    assert(balance.pending+balance.received<=reconciledRelease(current),'Os vínculos financeiros excedem a liberação confirmada.');
   }
   const targets = { cancel:withdrawalsMap,'reverse-receipt':receiptMap, 'reverse-release':activityMap, forecast:activityMap, divergence:activityMap, resolve:activityMap };
   for (const item of adjustments) {

@@ -1,8 +1,8 @@
-import { esc, today, addDays } from '../../core/utils.js';
+import { esc, today, addDays, uid } from '../../core/utils.js';
 import { dateField, dialog, field, notify, readPeriod, select } from '../meuguru/forms.js';
 import { parseDateInput, stamp } from '../meuguru/dates.js';
 import { localTime, money, toCents } from '../meuguru/model.js';
-import { activityBalance, adjustForecast, cancelWithdrawal, confirmReceipt, confirmReleases, goalKinds, monthStart, nextMonth, recordDivergence, recordWithdrawal, reverseReceipt, reverseRelease, saveGoals, sum, validDay, withdrawalBalance } from './model.js';
+import { activityBalance, adjustForecast, cancelWithdrawal, confirmReceipt, confirmReleases, copyPreviousGoals, goalKinds, monthStart, nextMonth, recordDivergence, recordWithdrawal, reverseReceipt, reverseRelease, saveGoals, shortcutRange, sum, validDay, withdrawalBalance } from './model.js';
 import { ledger, queryLedger, types } from './report.js';
 import { agendaTypes } from './validation.js';
 import { dayField, financeTabs, financeView, withdrawalDetail } from './view.js';
@@ -21,7 +21,7 @@ const comment = (label,name,required=false) => `<label>${label}<textarea name="$
 const rangeOf = date => ({ start:monthStart(date), end:addDays(nextMonth(date),-1) });
 
 export function createFinance({state,commit,render,refresh}) {
-  const ui={tab:'overview',mode:'month',range:rangeOf(today()),calendar:{month:monthStart(today()),day:today(),span:0,kinds:[...agendaTypes]},goalDate:today(),filters:{}};
+  const ui={tab:'overview',shortcut:'month',mode:'month',range:rangeOf(today()),calendar:{month:monthStart(today()),day:today(),span:0,kinds:[...agendaTypes]},goalDate:today(),filters:{}};
   const finance=()=>state().finance;
   function update(operation,message='Alteração registrada neste navegador.') {
     const snapshot={finance:structuredClone(finance()),work:structuredClone(state().work)};
@@ -63,20 +63,21 @@ export function createFinance({state,commit,render,refresh}) {
     });
   }
 
-  function openWithdrawal() {
+  function openWithdrawal(integral=false) {
     const entries=state().work.activities.map(item=>({item,cents:activityBalance(finance(),item).available})).filter(line=>line.cents>0);
     if (!entries.length) return notify('Nenhum valor disponível para saque. Confirme a liberação primeiro.');
-    const form=dialog('Registrar saque',`<p>Disponível agora <strong>${money(sum(entries))}</strong></p>
+    const operationId=uid();
+    const form=dialog(integral?'Registrar saque integral':'Registrar saque',`<p>Disponível agora <strong>${money(sum(entries))}</strong></p>
       <div class="mg-form-grid">${dateField('Data e horário da solicitação','at',localTime(),true)}${dayField('Recebimento previsto','expected',today(),true)}
       ${field('Destino (descrição opcional)','destination')}</div>
-      <label><input type="checkbox" data-select-all> Selecionar todas as atividades</label>
+      <label><input type="checkbox" data-select-all${integral?' checked':''}> Selecionar todas as atividades</label>
       <p class="small muted">Edite o valor por atividade para registrar um saque parcial.</p>
       ${entries.map(({item,cents})=>`<fieldset class="mg-checks"><legend>${esc(item.title)} · ${money(cents)} disponíveis</legend>
-       <label><input type="checkbox" name="activities" value="${item.id}"> Incluir no saque</label>
+       <label><input type="checkbox" name="activities" value="${item.id}"${integral?' checked':''}> Incluir no saque</label>
        ${moneyField('Valor a solicitar desta atividade (R$)','value-'+item.id,cents,false)}</fieldset>`).join('')}
-      <p>Total a solicitar <output data-fin-total>${money(0)}</output></p>
+      <p>Total a solicitar <output data-fin-total>${money(integral?sum(entries):0)}</output></p>
       ${comment('Observações','notes')}`,values=>update((f,work)=>recordWithdrawal(f,work,{
-        at:value(values,'at'),expected:day(value(values,'expected')),destination:value(values,'destination'),notes:value(values,'notes'),
+        operationId,at:value(values,'at'),expected:day(value(values,'expected')),destination:value(values,'destination'),notes:value(values,'notes'),
         allocations:values.getAll('activities').map(activityId=>({activityId,cents:toCents(value(values,'value-'+activityId))}))
       }),'Saque registrado.'),'Registrar saque');
     selectAll(form);
@@ -98,6 +99,7 @@ export function createFinance({state,commit,render,refresh}) {
   function openReceipt(id) {
     const pending=finance().withdrawals.filter(item=>withdrawalBalance(finance(),item).pending>0 && (!id||item.id===id));
     if (!pending.length) return notify('Nenhum saque aguarda recebimento.');
+    const operationId=uid();
     const selected=pending[0];
     const amounts=new Map(pending.map(item=>[item.id,withdrawalBalance(finance(),item).pending]));
     const form=dialog('Confirmar recebimento',`<div class="mg-form-grid">
@@ -105,12 +107,12 @@ export function createFinance({state,commit,render,refresh}) {
       ${dayField('Data efetiva','received',today(),true)}${field('Horário (HH:MM, opcional)','hour','','text','placeholder="14:30"')}
       ${moneyField('Valor efetivamente recebido (R$)','cents',amounts.get(selected.id))}
       ${field('Destino do recebimento','destination',selected.destination)}</div>
-      <p class="small muted">Recebimentos parciais mantêm o restante pendente. Se o valor recebido superar o saldo, informe a diferença nas observações.</p>${comment('Observações ou divergência','notes')}`,
+      <p class="small muted">Parciais mantêm o restante pendente. Informe o horário se precisar registrar a ordem dos eventos no mesmo dia. Diferenças acima do saldo exigem observações e ficam em conferência.</p>${comment('Observações ou divergência','notes')}`,
       values=>update(f=>{
         const date=day(value(values,'received'));
         const hour=value(values,'hour').trim();
         const at=hour ? parseDateInput(stamp(date)+' '+hour) : date;
-        confirmReceipt(f,withdrawal(f,value(values,'withdrawal')),{at,cents:toCents(value(values,'cents')),destination:value(values,'destination'),notes:value(values,'notes')});
+        confirmReceipt(f,withdrawal(f,value(values,'withdrawal')),{operationId,at,cents:toCents(value(values,'cents')),destination:value(values,'destination'),notes:value(values,'notes')});
       },'Recebimento confirmado.'),'Confirmar recebimento');
     form.querySelector('[name=withdrawal]').addEventListener('change',({target})=>{
       form.querySelector('[name=cents]').value=decimal(amounts.get(target.value));
@@ -144,12 +146,14 @@ export function createFinance({state,commit,render,refresh}) {
     if (!target) return;
     document.querySelector('#quickMenu').open=false;
     const {fin,id}=target.dataset;
+    if (document.querySelector('dialog[open]') && !target.closest('dialog[open]')) return;
     try {
       switch(fin) {
         case 'tab': if(Object.hasOwn(financeTabs,id)) { ui.tab=id; render(); } break;
         case 'confirm-release': releases(id); break;
         case 'confirm-batch': releases(); break;
         case 'withdraw': openWithdrawal(); break;
+        case 'withdraw-all': openWithdrawal(true); break;
         case 'receive-any': case 'receive': openReceipt(id); break;
         case 'withdrawal-detail': {
           const panel = dialog('Histórico do saque',withdrawalDetail(state(),withdrawal(finance(),id)),()=>{},'Fechar');
@@ -176,14 +180,34 @@ export function createFinance({state,commit,render,refresh}) {
             values=>update((f,work)=>adjustForecast(f,activity(work,id),value(values,'date'),value(values,'reason')))); break;
         case 'calendar-link':
           ui.tab='calendar';
-          ui.calendar.day=id; ui.calendar.month=monthStart(id); ui.calendar.span=0;
+          ui.calendar.day=id; ui.calendar.month=monthStart(id); ui.calendar.span=0; ui.calendar.focus='';
           if (location.hash==='#ganhos') render();
           else location.hash='#ganhos';
           break;
-        case 'day': ui.calendar.day=id; ui.calendar.span=0; render(); break;
-        case 'month': ui.calendar.month=nextMonth(ui.calendar.month,Number(id)); ui.calendar.day=ui.calendar.month; ui.calendar.span=0; render(); break;
-        case 'today': ui.calendar.month=monthStart(today()); ui.calendar.day=today(); ui.calendar.span=0; render(); break;
-        case 'span': ui.calendar.span=Number(id); render(); break;
+        case 'period-shortcut':
+          ui.shortcut=id;
+          if (id==='custom') ui.mode='custom';
+          else {
+            ui.range=shortcutRange(id,today());
+            ui.mode=id==='year'?'year':id==='month'||id==='previous'?'month':'custom';
+          }
+          render(); break;
+        case 'calendar-summary': {
+          const [window,filter]=id.split('-');
+          ui.calendar.span=Number(window);
+          ui.calendar.focus=filter;
+          const type=filter==='release'?'forecast':'pending';
+          if (!ui.calendar.kinds.includes(type)) ui.calendar.kinds=[...ui.calendar.kinds,type];
+          render(); break;
+        }
+        case 'copy-goals':
+          dialog('Copiar metas do mês anterior','<p>Os valores e dias de trabalho do mês anterior substituirão a configuração deste mês.</p>',
+            ()=>update(f=>copyPreviousGoals(f,ui.goalDate),'Metas copiadas.'),'Copiar metas');
+          break;
+        case 'day': ui.calendar.day=id; ui.calendar.span=0; ui.calendar.focus=''; render(); break;
+        case 'month': ui.calendar.month=nextMonth(ui.calendar.month,Number(id)); ui.calendar.day=ui.calendar.month; ui.calendar.span=0; ui.calendar.focus=''; render(); break;
+        case 'today': ui.calendar.month=monthStart(today()); ui.calendar.day=today(); ui.calendar.span=0; ui.calendar.focus=''; render(); break;
+        case 'span': ui.calendar.focus=''; ui.calendar.span=Number(id); render(); break;
         case 'goal-month': ui.goalDate=id+'-01'; render(); break;
         case 'csv': csv(id); break;
       }
@@ -199,7 +223,7 @@ export function createFinance({state,commit,render,refresh}) {
         f.preferences.agenda=agendaTypes.filter(type=>type===target.value?target.checked:f.preferences.agenda.includes(type));
       });
       if (target.name==='mode' && target.form?.id==='fin-period') {
-        ui.mode=target.value; render();
+        ui.mode=target.value; ui.shortcut='custom'; render();
       }
     } catch(error) { notify(error.message); }
   });
@@ -223,7 +247,7 @@ export function createFinance({state,commit,render,refresh}) {
           range=rangeOf(month+'-01');
         }
         if (range.start>range.end) throw new Error('O fim do período deve ser igual ou posterior ao início.');
-        ui.range=range; ui.mode=mode; render();
+        ui.range=range; ui.mode=mode; ui.shortcut='custom'; render();
       } else if(form.id==='fin-history') {
         const filters={query:value(data,'query'),start:day(value(data,'start'),true),end:day(value(data,'end'),true),type:value(data,'type'),status:value(data,'status'),minText:value(data,'min'),maxText:value(data,'max')};
         if(filters.minText) filters.min=toCents(filters.minText);

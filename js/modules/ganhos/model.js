@@ -16,6 +16,7 @@ export const withdrawalBalance = (f, withdrawal) => {
   return { received, pending:withdrawal.cancelledAt ? 0 : withdrawal.cents-received,
     cancelled:withdrawal.cancelledAt ? withdrawal.cents-received : 0 };
 };
+export const reconciledRelease = release => release ? Math.min(release.cents, release.originalCents) : 0;
 export const released = (f,id) => f.releases.find(item=>item.activityId===id && !item.reversedAt);
 
 // Receipts consume allocations in their recorded order. A cancellation returns only unreceived amounts.
@@ -37,7 +38,7 @@ export function allocatedBalances(f, activityId) {
 export function activityBalance(f, activity, now = localTime()) {
   const release=released(f,activity.id);
   const allocated=allocatedBalances(f,activity.id);
-  const available=(release?.cents || 0)-allocated.pending-allocated.received;
+  const available=reconciledRelease(release)-allocated.pending-allocated.received;
   const divergence=f.adjustments.findLast(item=>item.reference===activity.id && ['divergence','resolve'].includes(item.type));
   let status=activity.status!=='done'?'Previsto':release?
     available>0?'Disponível para saque':allocated.pending?'Saque solicitado':allocated.received?'Recebido':'Liberado':
@@ -61,6 +62,7 @@ export function confirmReleases(f, work, entries, at, now=localTime()) {
 }
 
 export function recordWithdrawal(f,work,input,now=localTime()) {
+  if (input.operationId && f.withdrawals.some(item=>item.id===input.operationId)) throw new Error('Este saque já foi registrado.');
   check(past(input.at,now) && validDay(input.expected) && input.expected>=input.at.slice(0,10),'Confira a data da solicitação e a previsão de recebimento.');
   check(input.allocations.length && new Set(input.allocations.map(item=>item.activityId)).size===input.allocations.length,'Selecione atividades com saldo.');
   let total=0;
@@ -72,19 +74,20 @@ export function recordWithdrawal(f,work,input,now=localTime()) {
     return { activityId:line.activityId,releaseId:balance.release.id,cents:line.cents };
   });
   check(positive(total),'Informe um valor total válido.');
-  const record={id:uid(),at:input.at,expected:input.expected,cents:total,allocations,destination:comment(input.destination),notes:comment(input.notes),cancelledAt:''};
+  const record={id:input.operationId || uid(),at:input.at,expected:input.expected,cents:total,allocations,destination:comment(input.destination),notes:comment(input.notes),cancelledAt:''};
   f.withdrawals.push(record);
   return record;
 }
 
 export function confirmReceipt(f,withdrawal,input,now=localTime()) {
+  if (input.operationId && f.receipts.some(item=>item.id===input.operationId)) throw new Error('Este recebimento já foi registrado.');
   const at=input.at.length===10 ? input.at+'T23:59' : input.at;
   const pending=withdrawalBalance(f,withdrawal).pending;
   const timely=input.at.length===10 ? validDay(input.at) && input.at<=now.slice(0,10) : past(input.at,now);
   check(timely && at>=withdrawal.at,'O recebimento precisa ocorrer a partir da solicitação e até o momento atual.');
   check(positive(input.cents) && pending>0,'Informe um valor positivo para um saque pendente.');
   if (input.cents>pending) check(comment(input.notes),'Justifique o valor recebido acima do saldo pendente.');
-  const record={ id:uid(),withdrawalId:withdrawal.id,at:input.at,cents:input.cents,applied:Math.min(pending,input.cents),destination:comment(input.destination),notes:comment(input.notes),reversedAt:'' };
+  const record={ id:input.operationId || uid(),withdrawalId:withdrawal.id,at:input.at,cents:input.cents,applied:Math.min(pending,input.cents),destination:comment(input.destination),notes:comment(input.notes),reversedAt:'' };
   f.receipts.push(record);
   return record;
 }
@@ -118,7 +121,7 @@ export function adjustForecast(f,activity,value,reason,at=localTime()) {
 
 // The receipt identifier is the stable future bank-entry key.
 export const confirmedReceiptEntries = f => f.receipts.filter(item=>!item.reversedAt)
-  .map(({id,at,cents,destination})=>({source:'meuguru',sourceId:id,date:at.slice(0,10),cents,destination}));
+  .map(({id,at,cents,applied,destination})=>({source:'meuguru',sourceId:id,date:at.slice(0,10),cents:applied,unreconciledCents:cents-applied,destination}));
 
 export const monthStart = date => date.slice(0,7)+'-01';
 export function nextMonth(date,offset=1) {
@@ -132,6 +135,23 @@ export function goalPeriod(kind,date) {
   if (kind==='weekly') { const start=monday(date); return [start,addDays(start,6)]; }
   return [monthStart(date),addDays(nextMonth(date),-1)];
 }
+export const periodShortcuts={today:'Hoje',week:'Esta semana',month:'Este mês',previous:'Mês anterior',year:'Este ano',custom:'Personalizado'};
+export function shortcutRange(key,date) {
+  const start = key==='previous' ? nextMonth(date,-1) : monthStart(date);
+  if (key==='today') return {start:date,end:date};
+  if (key==='week') return {start:monday(date),end:addDays(monday(date),6)};
+  if (key==='year') return {start:date.slice(0,4)+'-01-01',end:date.slice(0,4)+'-12-31'};
+  return {start,end:addDays(nextMonth(start),-1)};
+}
+
+export function copyPreviousGoals(f,date) {
+  const month=date.slice(0,7);
+  const previous=f.goals.find(item=>item.month===nextMonth(date,-1).slice(0,7));
+  check(previous,'O mês anterior não possui metas configuradas.');
+  const {daily,weekly,monthly,receipt,weekdays}=previous;
+  saveGoals(f,month,{daily,weekly,monthly,receipt},weekdays);
+}
+
 export const goalKinds={daily:'Produção diária',weekly:'Produção semanal',monthly:'Produção mensal',receipt:'Recebimento mensal'};
 
 export function saveGoals(f,month,values,weekdays) {
