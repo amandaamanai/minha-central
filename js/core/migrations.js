@@ -1,3 +1,4 @@
+import { normalizeDashboard } from '../modules/dashboard/preferences.js';
 import { collections, emptyState, VERSION } from './state.js';
 import { parse, ymd } from './utils.js';
 
@@ -33,7 +34,7 @@ const grade = record({ id, name: str, weight: n => num(n) && n >= 1, score: null
 const subject = record({
   id, area, name: str, color: c => str(c) && /^#[a-f\d]{6}$/i.test(c), period, weight,
   topics: array(topic), links: array(record({ id, title: str, url, kind: str })),
-  exam: optional(optDate), grades: optional(array(grade)), absences: optional(int), absLimit: optional(int), avgMin: optional(num)
+  exam: optional(optDate), semesterId: optional(id), grades: optional(array(grade)), absences: optional(int), absLimit: optional(int), avgMin: optional(num)
 });
 const score = { id, date, total: pos, correct: int, banca: optional(str) };
 const validators = {
@@ -46,7 +47,7 @@ const validators = {
 };
 
 export function migrate(data) {
-  if (!object(data) || ![1, VERSION].includes(data.v) || !object(data.settings)) {
+  if (!object(data) || ![1, 2, VERSION].includes(data.v) || !object(data.settings)) {
     throw new Error('Formato ou versão do backup incompatível.');
   }
   const defaults = emptyState();
@@ -56,12 +57,17 @@ export function migrate(data) {
     if (!check(settings[key])) throw new Error('Configuração inválida: ' + key + '.');
   }
   for (const key of collections) {
-    if ((data.v === VERSION || data[key] !== undefined) && !array(validators[key])(data[key])) {
+    if ((data.v >= 2 || data[key] !== undefined) && !array(validators[key])(data[key])) {
       throw new Error('Registros inválidos em ' + key + '.');
     }
   }
   if (!optional(bool)(data.demo) || !optional(optDate)(data.cycleStart)) {
     throw new Error('Metadados do backup inválidos.');
   }
-  return { ...defaults, ...data, v: VERSION, settings };
+  const achievementDates = object(data.achievementDates)
+    ? Object.fromEntries(Object.entries(data.achievementDates).filter(([, timestamp]) => pos(timestamp))) : {};
+  return {
+    ...defaults, ...data, v: VERSION, settings, achievementDates,
+    dashboard: normalizeDashboard(data.dashboard), sidebarCollapsed: data.sidebarCollapsed === true
+  };
 }

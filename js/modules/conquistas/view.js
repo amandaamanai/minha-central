@@ -19,5 +19,5 @@ export function createView({ state, streak }) {
     <div class="row sb" style="margin-bottom:10px"><h2>Conquistas</h2><span class="tag gold">${ok} de ${A.length}</span></div>
     <div class="grid">${A.map(a=>`<div class="card ach${a.ok?'':' lock'}"><span class="bub">${icon('trophy',18)}</span><div style="flex:1;min-width:0"><b>${esc(a.n)}</b><div class="small muted">${esc(a.d)}</div>${a.ok?'<div class="small" style="color:var(--con);font-weight:700;margin-top:4px">Conquistada</div>':`<div class="bar" style="margin-top:8px;height:6px"><i style="width:${pct(a.cur,a.goal)}%;background:var(--gold)"></i></div><div class="small muted" style="margin-top:4px">${Math.min(a.cur,a.goal)} de ${a.goal}</div>`}</div></div>`).join('')}</div>`;
   }
-  return vConq;
+  return { vConq, achData };
 }

@@ -1,0 +1,61 @@
+import { addDays, diff, parse, pct } from '../../core/utils.js';
+
+export function weekDates(selected) {
+  const monday = addDays(selected, -((parse(selected).getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+}
+
+export function selectDate(selected, action, today) {
+  if (action === 'today') return today;
+  if (action === 'previous') return addDays(selected, -7);
+  if (action === 'next') return addDays(selected, 7);
+  return /^\d{4}-\d{2}-\d{2}$/.test(action)
+    && addDays(action, 0) === action ? action : selected;
+}
+
+// Providers share a date, category, optional time/period and completion status.
+export function academicEvents(state, nextReview) {
+  const subjects = new Map(state.subjects.map(subject => [subject.id, subject]));
+  return [
+    ...state.tasks.map(k => ({
+      id: k.id, kind: 'task', area: k.area, date: k.due, title: k.title, k,
+      s: subjects.get(k.subj), period: k.period || subjects.get(k.subj)?.period, done: k.done
+    })),
+    ...state.subjects.flatMap(s => [
+      ...(s.exam ? [{ id: 'exam-' + s.id, kind: 'exam', area: s.area, date: s.exam, title: 'Prova de ' + s.name, s }] : []),
+      ...s.topics.flatMap(t => {
+        const date = nextReview(t, s);
+        return date ? [{ id: t.id, kind: 'rev', area: s.area, date, title: t.name, s, t, period: s.period,
+          done: t.revs?.some(review => review.date === date) ?? false }] : [];
+      })
+    ]),
+    ...(state.settings.conDate ? [{ id: 'contest-exam', kind: 'exam', area: 'con', date: state.settings.conDate,
+      title: 'Prova · ' + state.settings.conName }] : [])
+  ];
+}
+
+export function academicIndicators(state, events, reviews, date) {
+  const report = area => {
+    const minutes = state.sessions.filter(session => session.area === area && session.date === date)
+      .reduce((sum, session) => sum + session.min, 0);
+    const goal = area === 'uni' ? state.settings.uniGoal : state.settings.conGoal;
+    const topics = state.subjects.filter(subject => subject.area === area).flatMap(subject => subject.topics);
+    return {
+      minutes, goal, progress: Math.min(100, pct(minutes, goal)),
+      tasks: events.filter(event => event.kind === 'task' && event.area === area && !event.done).length,
+      exams: events.filter(event => event.kind === 'exam' && event.area === area && event.date >= date).length,
+      reviews: reviews.filter(({ s }) => s.area === area).length,
+      topics: pct(topics.filter(topic => topic.studied).length, topics.length)
+    };
+  };
+  return { uni: report('uni'), con: report('con') };
+}
+
+export function selectMission(events, date) {
+  const priority = { rev: 2, study: 3, cycle: 4 };
+  const ranks = event => event.kind === 'task'
+    ? (event.date < date ? 0 : diff(event.date, date) <= 7 ? 1 : Infinity)
+    : (priority[event.kind] ?? Infinity);
+  return events.filter(event => !event.done && ranks(event) < Infinity)
+    .sort((a, b) => ranks(a) - ranks(b) || (a.date || date).localeCompare(b.date || date))[0] || null;
+}

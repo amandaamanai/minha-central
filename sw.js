@@ -1,5 +1,5 @@
 const prefix = 'minha-central:' + self.registration.scope + ':';
-const cacheName = prefix + '1';
+const cacheName = prefix + '3';
 const assets = [
   './', './index.html', './manifest.webmanifest',
   './assets/icons/central.svg', './assets/icons/central-192.png', './assets/icons/central-512.png',
@@ -10,7 +10,10 @@ const assets = [
   './js/modules/concurso/cycle.js', './js/modules/revisoes/schedule.js',
   './js/modules/universidade/planning.js', './js/modules/universidade/records.js',
   './js/modules/calendario/view.js', './js/modules/progresso/view.js',
-  './js/modules/conquistas/view.js', './js/modules/configuracoes/view.js'
+  './js/modules/conquistas/view.js', './js/modules/configuracoes/view.js',
+  './css/dashboard.css', './js/components/navigation.js', './js/modules/dashboard/preferences.js',
+  './js/modules/dashboard/data.js', './js/modules/dashboard/view.js', './js/modules/dashboard/customize.js',
+  './js/modules/dashboard/future.js'
 ].map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', event => {
