@@ -1,3 +1,5 @@
+import { createWork, workRoutes } from './modules/meuguru/controller.js';
+import { workEvents } from './modules/meuguru/report.js';
 import { allRoutes, childFor, groupFor, navigationDirectory, renderNavigation } from './components/navigation.js';
 import { academicEvents, selectDate } from './modules/dashboard/data.js';
 import { dashboardView, eventDetails } from './modules/dashboard/view.js';
@@ -65,7 +67,7 @@ let focusSel={area:'uni',subj:''}, P=null, tickId=null, M=null;
 const REASONS=['Não sabia o conteúdo','Confundi conceitos','Erro de atenção','Faltou tempo','Chute'];
 const tw=t=>t.weight||3, sw=s=>s.weight||3;
 
-const areaName=a=>a==='uni'?'Universidade':(S.settings.conName||'Concurso');
+const areaName=a=>a==='work'?'MeuGuru':a==='uni'?'Universidade':(S.settings.conName||'Concurso');
 const subj=id=>S.subjects.find(s=>s.id===id);
 const examOf=s=>s?(s.exam||(s.area==='con'&&S.settings.conDate)||''):'';
 const topicsAll=()=>S.subjects.flatMap(s=>s.topics.map(t=>({t,s})));
@@ -383,7 +385,7 @@ function demo(){
   const rl=mkS('con','Raciocínio Lógico','#0E8AA8','',[mk('Proposições',6,0,2.3,1),mk('Tabela-verdade',null),mk('Diagramas lógicos',null)]);
   const dc=mkS('con','Direito Constitucional','#7A4FD6','',[mk('Direitos fundamentais',1,2),mk('Organização do Estado',null)]);
   port.weight=5;rl.weight=3;dc.weight=4;port.topics[0].weight=5;
-  const example={...emptyState(),dashboard:S.dashboard,sidebarCollapsed:S.sidebarCollapsed,demo:true,cycleStart:addDays(t,-3),
+  const example={...emptyState(),work:S.work,dashboard:S.dashboard,sidebarCollapsed:S.sidebarCollapsed,demo:true,cycleStart:addDays(t,-3),
     errors:[{id:uid(),area:'con',subj:port.id,date:addDays(t,-2),topic:'Crase',what:'Uso de crase antes de pronome possessivo',why:'Confundi conceitos',fix:'Rever regra de crase com possessivos femininos',resolved:false},{id:uid(),area:'con',subj:rl.id,date:addDays(t,-1),topic:'Tabela-verdade',what:'Negação de proposição composta',why:'Erro de atenção',fix:'',resolved:false},{id:uid(),area:'uni',subj:calc.id,date:addDays(t,-3),topic:'Integral por partes',what:'Escolha errada de u e dv',why:'Não sabia o conteúdo',fix:'Regra LIATE e 5 exercícios',resolved:true}],
     mocks:[{id:uid(),date:addDays(t,-6),name:'Simulado 1',banca:'FGV',total:40,correct:24,minutes:120,limit:180},{id:uid(),date:addDays(t,-2),name:'Simulado 2',banca:'Cebraspe',total:40,correct:29,minutes:150,limit:180}],
     settings:S.settings,subjects:[calc,fis,port,rl,dc],
@@ -463,10 +465,11 @@ function todayItems(date, plans, reviews) {
 }
 
 function agendaRow(item) {
-  const col = item.s?.color || '#386075';
-  const glyph = { rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal' }[item.kind];
+  const col = item.area === 'work' ? '#6C4187' : item.s?.color || '#386075';
+  const glyph = { rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', work:'briefcase', correction:'repeat' }[item.kind];
   let action = '';
   if (item.done) action = `<span class="okb" role="img" aria-label="Concluído">${icon('check',16)}</span>`;
+  else if (item.area === 'work') action = `<button class="sm" data-mg="details" data-id="${item.activityId}">Abrir</button>`;
   else if (item.kind === 'rev' && item.due) action = `<button class="sm" data-act="review-one" data-id="${item.id}">Revisar</button>`;
   else if (item.kind === 'cycle') action = `<button class="sm" data-act="cycle-focus" data-id="${item.id}">Iniciar foco</button>`;
   else if (item.kind === 'task' || item.kind === 'study') {
@@ -553,7 +556,17 @@ function vSubject(s){
   return h;
 }
 const state = () => S;
-const events = () => academicEvents(S, nextReview);
+const events = () => [...academicEvents(S, nextReview), ...workEvents(S.work)];
+const professional = createWork({ state, route: () => tab, render, commit: work => {
+  try {
+    storage.save({ ...S, work });
+    S.work = work;
+    setSync('Salvo neste navegador');
+  } catch (error) {
+    setSync('Falha ao salvar. Exporte um backup.');
+    throw error;
+  }
+}});
 const vCal = calendarioView({ events, areaName, minutesOn, MESES });
 const vProg = progressoView({ state, minutesOn, areaName, streak, acc });
 const achievementViews = conquistasView({ state, streak });
@@ -603,7 +616,7 @@ function render(){
   if(!P)document.title = title + ' · Minha Central';
   const study = studyRoutes[tab];
   const future = futurePages.get(tab);
-  $app.innerHTML = routes[tab]?.() ?? (study ? vArea(...study) : future ? futureView(future, title) : navigationDirectory(tab));
+  $app.innerHTML = (workRoutes.includes(tab) ? professional.view(tab) : routes[tab]?.()) ?? (study ? vArea(...study) : future ? futureView(future, title) : navigationDirectory(tab));
   if(M){const sc=Math.floor((Date.now()-M.start)/1000);$mini.innerHTML=`<div class="mini"><span>Simulado <b data-mclock>${pad(Math.floor(sc/60))}:${pad(sc%60)}</b></span><button data-act="mock-end">Finalizar</button></div>`}
   else if(P){
     const left=Math.max(0,Math.ceil((P.end-Date.now())/1000));
@@ -653,7 +666,7 @@ document.addEventListener('click',e=>{
     case 'backup-export':downloadBackup();break;
     case 'backup-import':document.getElementById('backup-file').click();break;
     case 'demo':if(!S.demo&&collections.some(key=>S[key].length))confirmBox('Os dados de exemplo vão substituir tudo o que está cadastrado.','Substituir',demo);else demo();break;
-    case 'reset':confirmBox('Isso apaga disciplinas, matérias, atividades, tempos e questões. Não dá para desfazer.','Apagar tudo',()=>replaceState(emptyState(),true));break;
+    case 'reset':confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work},true));break;
     case 'log-time':timeForm(ar,id);break;
     case 'log-q':questForm(ar,id);break;
     case 'review':{const x=T();if(x&&isDue(x.t,x.s)){applyReview(x.t,x.s,+b.dataset.r);persist();render()}break}

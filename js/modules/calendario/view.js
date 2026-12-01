@@ -3,10 +3,10 @@ import { today, parse, pad, esc, hm } from '../../core/utils.js';
 export function createView({ events, areaName, minutesOn, MESES }) {
   function vCal({ calY, calM, calSel }){
     const ev={};const add=(d,k,o)=>{if(!d)return;((ev[d]=ev[d]||{rev:[],tsk:[],exm:[]})[k]).push(o)};
-    const kinds = { task: 'tsk', exam: 'exm', rev: 'rev' };
+    const kinds = { task: 'tsk', exam: 'exm', rev: 'rev', work:'tsk', correction:'tsk' };
     for (const event of events()) {
       if (!kinds[event.kind]) continue;
-      add(event.date, kinds[event.kind], { l: event.title, s: event.s?.name || areaName(event.area), c: event.s?.color || '#386075', done: event.done });
+      add(event.date, kinds[event.kind], { l: event.title, s: event.s?.name || areaName(event.area), c: event.s?.color || '#386075', done: event.done, kind:event.kind, time:event.time, activityId:event.activityId });
     }
     const first=new Date(calY,calM,1),start=(first.getDay()+6)%7,dim=new Date(calY,calM+1,0).getDate();
     let cells='';['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].forEach(d=>cells+=`<div class="h">${d}</div>`);
@@ -16,7 +16,7 @@ export function createView({ events, areaName, minutesOn, MESES }) {
       cells+=`<button data-act="cal-day" data-id="${k}" class="${k===today()?'today ':''}${k===calSel?'sel':''}" aria-label="${d} de ${MESES[calM]}"><span>${d}</span><span class="pls">${e&&e.exm.length?`<i class="pl exm">${e.exm.length}</i>`:''}${e&&e.tsk.length?`<i class="pl tsk">${e.tsk.length}</i>`:''}${e&&e.rev.length?`<i class="pl rev">${e.rev.length}</i>`:''}</span></button>`;
     }
     const e=ev[calSel]||{rev:[],tsk:[],exm:[]},day=parse(calSel),mins=minutesOn(calSel);
-    const list=[...e.exm.map(x=>`<div class="item"><div class="t"><span class="tag warn">Prova</span> <b>${esc(x.l)}</b></div></div>`),...e.tsk.map(x=>`<div class="item"><div class="t"><span class="tag gold">Atividade</span> <b${x.done?' style="text-decoration:line-through"':''}>${esc(x.l)}</b><div class="small muted">${esc(x.s)}${x.done?' · feita':''}</div></div></div>`),...e.rev.map(x=>`<div class="item"><div class="t"><span class="dot" style="background:${esc(x.c)}"></span><span class="tag con">Revisão</span> <b>${esc(x.l)}</b><div class="small muted">${esc(x.s)}</div></div></div>`)];
+    const list=[...e.exm.map(x=>`<div class="item"><div class="t"><span class="tag warn">Prova</span> <b>${esc(x.l)}</b></div></div>`),...e.tsk.map(x=>`<div class="item"><div class="t"><span class="tag gold">${x.kind==='correction'?'Correção MeuGuru':x.kind==='work'?'MeuGuru':'Atividade'}</span> <b${x.done?' style="text-decoration:line-through"':''}>${esc(x.l)}</b><div class="small muted">${esc(x.s)}${x.time?' · '+esc(x.time):''}${x.done?' · feita':''}</div>${x.activityId?`<button class="sm" data-mg="details" data-id="${x.activityId}">Abrir</button>`:''}</div></div>`),...e.rev.map(x=>`<div class="item"><div class="t"><span class="dot" style="background:${esc(x.c)}"></span><span class="tag con">Revisão</span> <b>${esc(x.l)}</b><div class="small muted">${esc(x.s)}</div></div></div>`)];
     return `<div class="integrated-calendar"><div class="card"><div class="row sb" style="margin-bottom:12px"><div class="row"><button class="sm" data-act="cal-prev" aria-label="Mês anterior">←</button><h2 style="min-width:150px;text-align:center">${MESES[calM]} ${calY}</h2><button class="sm" data-act="cal-next" aria-label="Próximo mês">→</button></div><button class="sm" data-act="cal-today">Hoje</button></div>
     <div class="cal">${cells}</div>
     <div class="legend" style="margin-top:12px"><span><i class="pl rev">n</i> revisões</span><span><i class="pl tsk">n</i> atividades</span><span><i class="pl exm">n</i> provas</span></div></div>

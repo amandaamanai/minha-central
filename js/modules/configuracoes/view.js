@@ -11,6 +11,6 @@ export function createView({ state }) {
     ${backupView()}</div>`;
 
   }
-  const backupView = () => `<div class="card"><h2>Dados</h2><div class="row" style="margin-top:10px"><button data-act="backup-export">Exportar backup</button><button data-act="backup-import">Importar backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden><button data-act="demo">Carregar dados de exemplo</button><button class="danger" data-act="reset">Apagar tudo</button></div><p class="hint">Carregar o exemplo substitui o que estiver cadastrado.</p></div>`;
+  const backupView = () => `<div class="card"><h2>Dados</h2><div class="row" style="margin-top:10px"><button data-act="backup-export">Exportar backup</button><button data-act="backup-import">Importar backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden><button data-act="demo">Carregar dados de exemplo</button><button class="danger" data-act="reset">Apagar dados acadêmicos</button></div><p class="hint">Carregar o exemplo substitui os estudos cadastrados.</p></div>`;
   return { vSet, backupView };
 }

@@ -18,8 +18,8 @@ export const groups = [
     ['revisoes', 'Revisões', 'repeat'], ['progresso', 'Desempenho', 'chart'], ['foco', 'Cronômetro de foco', 'clock']
   ]],
   ['trabalho', 'Trabalho', 'briefcase', [
-    ['meuguru', 'Visão do MeuGuru', 'briefcase'], ['meuguru-atividades', 'Atividades', 'file'],
-    ['ia', 'Contas de IA', 'grid'], ['ganhos', 'Ganhos e recebimentos', 'wallet']
+    ['meuguru', 'Visão do MeuGuru', 'briefcase'], ['meuguru-atividades', 'Minhas atividades', 'file'],
+    ['ia', 'Contas de IA', 'grid'], ['historico-meuguru', 'Histórico', 'book'], ['ganhos', 'Ganhos e recebimentos', 'wallet']
   ]],
   ['financas', 'Finanças', 'wallet', [
     ['financeiro', 'Visão financeira', 'wallet'], ['transacoes', 'Receitas e despesas', 'repeat'],
