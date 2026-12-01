@@ -1,25 +1,16 @@
 import { esc } from '../../core/utils.js';
-import { activityForm, accountForm, correctionForm, dateField, dialog, field, readPeriod } from './forms.js';
+import { activityForm, accountForm, correctionForm, dateField, dialog, field, notify, readPeriod } from './forms.js';
 import { accountsPage, activityPage, currentMonth, dashboard, detailBody, historyMetrics, historySummary, results } from './view.js';
-import { addOption, archiveActivity, changeStatus, correction, localTime, removeActivity, reviseRelease, saveAccount, saveActivity, saveChecklist, statuses, toCents, urgency } from './model.js';
+import { addOption, archiveActivity, changeStatus, correction, localTime, removeActivity, saveAccount, saveActivity, saveChecklist, statuses, toCents, urgency } from './model.js';
 import { csv, filterActivities } from './report.js';
 
-export const workRoutes = ['meuguru','meuguru-atividades','ia','historico-meuguru','ganhos'];
+export const workRoutes = ['meuguru','meuguru-atividades','ia','historico-meuguru'];
 
 export function createWork({ state, commit, route, render }) {
   const work = () => state().work;
   const history = () => route() === 'historico-meuguru';
-  let filters = {}, archiveFilters = {}, month = currentMonth(), selected = '', dragged = '', toastTimer;
+  let filters = {}, archiveFilters = {}, month = currentMonth(), selected = '', dragged = '';
   const expanded = new Set();
-  const toast = document.createElement('div');
-  toast.className = 'mg-toast';
-  toast.setAttribute('role','status');
-  document.body.append(toast);
-  function notify(message) {
-    clearTimeout(toastTimer);
-    toast.textContent = message;
-    toastTimer = setTimeout(()=>{ toast.textContent = ''; },3500);
-  }
   const activeFilters = () => history() ? archiveFilters : filters;
   const find = (data,id) => data.activities.find(item=>item.id===id);
   const panel = () => document.querySelector('#mg-detail');
@@ -29,6 +20,9 @@ export function createWork({ state, commit, route, render }) {
     const saved = commit(next);
     render();
     notify(saved === false ? 'Alteração temporária na demonstração.' : feedback);
+    refreshDetails();
+  }
+  function refreshDetails() {
     const detail = panel();
     const activity = selected && find(work(),selected);
     if (detail && activity) detail.querySelector('.mg-dialog-body').innerHTML = detailBody(work(),activity);
@@ -115,9 +109,6 @@ export function createWork({ state, commit, route, render }) {
       case 'toggle-account':
         update(data=>{const account=data.accounts.find(account=>account.id===id);account.active=!account.active;}); break;
       case 'correction': case 'edit-correction': openCorrection(id,action==='edit-correction'); break;
-      case 'release':
-        dialog('Ajustar previsão de liberação',dateField('Previsão','release',item.release,true),
-          form=>update(data=>reviseRelease(data,find(data,id),form.get('release')))); break;
       case 'view':
         update(data=>{data.preferences.view=data.preferences.view==='kanban'?'list':'kanban';}); break;
       case 'prefs': {
@@ -230,8 +221,8 @@ export function createWork({ state, commit, route, render }) {
   return {
     view: page => `<div class="mg">${
       page==='ia' ? accountsPage(work(),expanded) : page==='meuguru-atividades'||page==='historico-meuguru'
-      ? activityPage(work(),activeFilters(),history(),currentMonth()) : dashboard(work(),month,page)
+      ? activityPage(work(),activeFilters(),history(),currentMonth()) : dashboard(work(),month,state().finance.goals.find(goal=>goal.month===month)?.monthly)
     }</div>`,
-    openDetails
+    openDetails, refreshDetails
   };
 }

@@ -14,6 +14,10 @@ export const cards = [
   ['focus', 'Cronômetro de foco', 'estudos', 'side'],
   ['weekly', 'Progresso semanal', 'estudos', 'side'],
   ['achievements', 'Conquistas recentes', 'estudos', 'side'],
+  ['work-production-goal', 'Meta mensal de produção', 'trabalho', 'side'],
+  ['work-receipt-goal', 'Meta mensal de recebimentos', 'trabalho', 'side'],
+  ['work-next-release', 'Próximas liberações', 'trabalho', 'side'],
+  ['work-pending-withdrawals', 'Saques pendentes de confirmação', 'trabalho', 'side'],
   ['future-finance', 'Metas financeiras', 'financas', 'side'],
   ['future-health', 'Metas de hábitos e treinos', 'vida', 'side']
 ];
@@ -31,7 +35,7 @@ export function defaultDashboard() {
     showFutureCards: true,
     modules: Object.fromEntries(modules.map(([id]) => [id, true])),
     cards: cards.map(([id, , , region]) => ({
-      id, visible: !id.startsWith('future-'), size: region === 'indicators' ? 'small' : 'medium', highlight: id === 'uni' || id === 'con'
+      id, visible: !id.startsWith('future-') && !id.startsWith('work-'), size: region === 'indicators' ? 'small' : 'medium', highlight: id === 'uni' || id === 'con'
     }))
   };
 }

@@ -12,7 +12,7 @@ export function parseDateInput(value) {
 }
 
 const formatMonth = new Intl.DateTimeFormat('pt-BR',{month:'long',timeZone:'UTC'});
-export const months = Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),formatMonth.format(new Date(Date.UTC(2026,i,1)))]);
+export const months = Array.from({length:12},(_,i)=>[String(i+1).padStart(2,'0'),formatMonth.format(new Date(Date.UTC(new Date().getUTCFullYear(),i,1)))]);
 export function monthLabel(value) {
   const [year, month] = value.split('-');
   return month ? months[Number(month)-1][1] + ' de ' + year : year;

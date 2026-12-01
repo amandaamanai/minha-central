@@ -1,3 +1,5 @@
+import { goalPeriod, sum } from '../ganhos/model.js';
+import { totals, ledger } from '../ganhos/report.js';
 import { report } from '../meuguru/report.js';
 import { money } from '../meuguru/model.js';
 import { icon } from '../../components/icons.js';
@@ -14,7 +16,7 @@ const planned = {
   'future-finance': ['Metas financeiras', 'target', 'Renda e economia', 'metas-financeiras'],
   'future-health': ['Metas de hábitos e treinos', 'heart', 'Evolução da rotina', 'habitos']
 };
-const labels = { task: 'Atividade', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru' };
+const labels = { task: 'Atividade', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais' };
 
 export function eventDetails(item) {
   return [labels[item.kind], item.s?.name, item.time, item.date && `Prazo ${fmt(item.date)}`].filter(Boolean).join(' · ');
@@ -69,6 +71,11 @@ function missionView(item, date, markBar) {
 export function dashboardView({ state, demoSession, date, selected, events, reviews, todayItems, plans, focusCard, renderItems, markBar, achievements, streak, expandedIndicators }) {
   const professional = report(state.work, date.slice(0,7));
   const reportAcademic = academicIndicators(state, events, reviews, date);
+  const [monthStart,monthEnd] = goalPeriod('monthly',date);
+  const finance = totals(state.work,state.finance,monthStart,monthEnd);
+  const goal = state.finance.goals.find(item=>item.month===date.slice(0,7)) || {monthly:state.work.preferences.goal};
+  const nextReleases = ledger(state.work,state.finance).filter(item=>item.type==='forecast' && item.date>=date && item.date<=addDays(date,7));
+  const financeCard = (label,value,note) => `${title(label,'wallet')}<div class="dash-metric"><strong>${money(value)}</strong></div><p class="small muted">${note}</p><a class="quiet-link" href="#ganhos">Ver ganhos</a>`;
   const current = todayItems();
   const hours = new Date().getHours();
   const salutation = hours < 12 ? 'Bom dia' : hours < 18 ? 'Boa tarde' : 'Boa noite';
@@ -76,7 +83,7 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
   const mission = selectMission([...events.filter(event => event.kind === 'task' || event.area === 'work'), ...current.filter(item => item.kind !== 'task')], date);
   const upcoming = events.filter(event => !event.done && event.kind !== 'rev' && event.date > date && event.date <= addDays(date, 7))
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
-  const daily = events.filter(event => event.date === selected && (selected !== date || event.kind === 'exam' || event.area === 'work' || (event.kind === 'task' && event.done && event.k.doneAt !== date)));
+  const daily = events.filter(event => event.date === selected && (selected !== date || event.kind === 'exam' || event.kind === 'finance' || event.area === 'work' || (event.kind === 'task' && event.done && event.k.doneAt !== date)));
   const extra = selected === date ? current : (plans[selected] || []).map(({ t, s }) => ({ id: t.id, kind: 'study', t, s, title: t.name, date: s.exam, period: s.period }));
   const agenda = [...daily, ...extra].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)));
   const minWeek = state.sessions.filter(session => session.date >= weekDates(date)[0] && session.date <= date).reduce((total, session) => total + session.min, 0);
@@ -85,7 +92,11 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     .sort((a, b) => state.achievementDates[b.n] - state.achievementDates[a.n]).slice(0, 2);
   const renderers = {
     work: () => `${title('MeuGuru','briefcase')}<div class="dash-counts"><span><b>${professional.todo}</b> a fazer</span><span><b>${professional.doing}</b> em andamento</span><span><b>${professional.soon}</b> nas próximas 24h</span></div><a href="#meuguru" class="quiet-link">Abrir MeuGuru</a>`,
-    earnings: () => `${title('Ganhos profissionais','wallet')}<div class="dash-counts"><span><b>${money(professional.total)}</b> produzidos no mês</span><span><b>${money(professional.waiting)}</b> em liberação prevista</span><span><b>${money(professional.reached)}</b> com previsão atingida</span></div><a href="#ganhos" class="quiet-link">Ver ganhos</a>`,
+    earnings: () => `${title('Ganhos profissionais','wallet')}<div class="dash-counts"><span><b>${money(finance.produced)}</b> produzidos no mês</span><span><b>${money(finance.available)}</b> disponíveis para saque</span><span><b>${money(finance.waiting+finance.reached)}</b> aguardando liberação</span><span><b>${money(finance.received)}</b> recebidos no mês</span></div><a href="#ganhos" class="quiet-link">Ver ganhos</a>`,
+    'work-production-goal': () => financeCard('Meta mensal de produção',finance.produced,goal?.monthly?'Meta de '+money(goal.monthly):'Meta desativada'),
+    'work-receipt-goal': () => financeCard('Meta mensal de recebimentos',finance.received,goal?.receipt?'Meta de '+money(goal.receipt):'Meta desativada'),
+    'work-next-release': () => financeCard('Próximas liberações',sum(nextReleases),'Previsões dos próximos sete dias'),
+    'work-pending-withdrawals': () => financeCard('Saques pendentes',finance.pending,'Aguardando confirmação de recebimento'),
     uni: () => academicCard('uni', reportAcademic.uni),
     con: () => academicCard('con', reportAcademic.con),
     mission: () => missionView(mission, date, markBar),
@@ -100,7 +111,7 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     focus: () => focusCard()
   };
   const region = key => visibleCards(state.dashboard, key).map(card => {
-    const theme = { uni: 'uni', con: 'con', mission: 'routine', agenda: 'routine', earnings: 'work', habits: 'training', 'future-finance': 'finance', 'future-health': 'training' }[card.id] || card.id;
+    const theme = { uni: 'uni', con: 'con', mission: 'routine', agenda: 'routine', earnings: 'work', habits: 'training', 'future-finance': 'finance', 'future-health': 'training' }[card.id] || (card.id.startsWith('work-') ? 'work' : card.id);
     const contents = renderers[card.id]?.() ?? futureCard(planned[card.id]);
     return `<section data-card="${card.id}" class="dash-card${planned[card.id] ? ' planned-card' : ''}${['reviews', 'weekly', 'achievements'].includes(card.id) ? ' compact-card' : ''} size-${card.size} theme-${theme}${card.highlight ? ' emphasized' : ''}${card.id === 'focus' ? ' dash-focus' : ' card'}">${contents}</section>`;
   }).join('');

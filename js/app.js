@@ -1,3 +1,6 @@
+import { migrate } from './core/migrations.js';
+import { createFinance } from './modules/ganhos/controller.js';
+import { financeAgenda } from './modules/ganhos/report.js';
 import { createWork, workRoutes } from './modules/meuguru/controller.js';
 import { workEvents } from './modules/meuguru/report.js';
 import { allRoutes, childFor, groupFor, navigationDirectory, renderNavigation } from './components/navigation.js';
@@ -67,7 +70,7 @@ let focusSel={area:'uni',subj:''}, P=null, tickId=null, M=null;
 const REASONS=['Não sabia o conteúdo','Confundi conceitos','Erro de atenção','Faltou tempo','Chute'];
 const tw=t=>t.weight||3, sw=s=>s.weight||3;
 
-const areaName=a=>a==='work'?'MeuGuru':a==='uni'?'Universidade':(S.settings.conName||'Concurso');
+const areaName=a=>a==='finance-work'?'Ganhos profissionais':a==='work'?'MeuGuru':a==='uni'?'Universidade':(S.settings.conName||'Concurso');
 const subj=id=>S.subjects.find(s=>s.id===id);
 const examOf=s=>s?(s.exam||(s.area==='con'&&S.settings.conDate)||''):'';
 const topicsAll=()=>S.subjects.flatMap(s=>s.topics.map(t=>({t,s})));
@@ -481,9 +484,10 @@ function todayItems(date, plans, reviews) {
 
 function agendaRow(item) {
   const col = item.area === 'work' ? '#6C4187' : item.s?.color || '#386075';
-  const glyph = { rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', work:'briefcase', correction:'repeat' }[item.kind];
+  const glyph = { rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', work:'briefcase', correction:'repeat' }[item.kind];
   let action = '';
-  if (item.done) action = `<span class="okb" role="img" aria-label="Concluído">${icon('check',16)}</span>`;
+  if (item.kind === 'finance') action = `<button type="button" class="sm" data-fin="calendar-link" data-id="${item.date}">Ver calendário financeiro</button>`;
+  else if (item.done) action = `<span class="okb" role="img" aria-label="Concluído">${icon('check',16)}</span>`;
   else if (item.area === 'work') action = `<button class="sm" data-mg="details" data-id="${item.activityId}">Abrir</button>`;
   else if (item.kind === 'rev' && item.due) action = `<button class="sm" data-act="review-one" data-id="${item.id}">Revisar</button>`;
   else if (item.kind === 'cycle') action = `<button class="sm" data-act="cycle-focus" data-id="${item.id}">Iniciar foco</button>`;
@@ -571,19 +575,26 @@ function vSubject(s){
   return h;
 }
 const state = () => S;
-const events = () => [...academicEvents(S, nextReview), ...workEvents(S.work)];
-const professional = createWork({ state, route: () => tab, render, commit: work => {
+const events = () => [...academicEvents(S, nextReview), ...workEvents(S.work), ...financeAgenda(S.work,S.finance)];
+function commitProfessional(patch) {
+  const next = { ...S, ...patch };
+  if (personalState) {
+    migrate(next);
+    S = next;
+    return false;
+  }
   try {
-    if (personalState) { S.work = work; return false; }
-    storage.save({ ...S, work });
-    S.work = work;
+    storage.save(next);
+    S = next;
     setSync('Salvo neste navegador');
   } catch (error) {
-    setSync('Falha ao salvar. Exporte um backup.');
+    setSync('Falha ao salvar. Confira os dados.');
     throw error;
   }
-}});
-const vCal = calendarioView({ events, areaName, minutesOn, MESES });
+}
+const professional = createWork({ state, route: () => tab, render, commit: work => commitProfessional({work}) });
+const financial = createFinance({ state, render, commit: commitProfessional, refresh: professional.refreshDetails });
+const vCal = calendarioView({ events, areaName, minutesOn, MESES, financeTypes: () => S.finance.preferences.agenda });
 const vProg = progressoView({ state, minutesOn, areaName, streak, acc });
 const achievementViews = conquistasView({ state, streak });
 const { vConq } = achievementViews;
@@ -601,7 +612,7 @@ const studyLinks = {
 };
 const routes = {
   hoje: vHoje, universidade: () => vArea('uni', 'main'), concurso: () => vArea('con', 'main'),
-  calendario: () => vCal({ calY,calM,calSel }), progresso: vProg, conquistas: vConq,
+  calendario: () => vCal({ calY,calM,calSel }), ganhos: financial.view, progresso: vProg, conquistas: vConq,
   extras: vExtras, guia: vGuia, ajustes: vSet, backup: backupView,
   foco: focusCard, 'atividades-academicas': academicDeadlines,
   revisoes: () => {
@@ -683,7 +694,7 @@ document.addEventListener('click',e=>{
     case 'backup-import':if(!personalState)document.getElementById('backup-file').click();break;
     case 'demo': demo(); break;
     case 'leave-demo': leaveDemo(); break;
-    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work},true));break;
+    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work,finance:S.finance},true));break;
     case 'log-time':timeForm(ar,id);break;
     case 'log-q':questForm(ar,id);break;
     case 'review':{const x=T();if(x&&isDue(x.t,x.s)){applyReview(x.t,x.s,+b.dataset.r);persist();render()}break}

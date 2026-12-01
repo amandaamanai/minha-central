@@ -1,3 +1,4 @@
+import { validateFinance } from '../modules/ganhos/validation.js';
 import { validateWork } from '../modules/meuguru/validation.js';
 import { normalizeDashboard } from '../modules/dashboard/preferences.js';
 import { collections, emptyState, VERSION } from './state.js';
@@ -48,7 +49,7 @@ const validators = {
 };
 
 export function migrate(data) {
-  if (!object(data) || ![1, 2, 3, VERSION].includes(data.v) || !object(data.settings)) {
+  if (!object(data) || ![1, 2, 3, 4, VERSION].includes(data.v) || !object(data.settings)) {
     throw new Error('Formato ou versão do backup incompatível.');
   }
   const defaults = emptyState();
@@ -67,8 +68,10 @@ export function migrate(data) {
   }
   const achievementDates = object(data.achievementDates)
     ? Object.fromEntries(Object.entries(data.achievementDates).filter(([, timestamp]) => pos(timestamp))) : {};
+  const work = data.v >= 4 || data.work !== undefined ? validateWork(data.work) : defaults.work;
+  const finance = data.v === VERSION || data.finance !== undefined ? validateFinance(data.finance,work) : defaults.finance;
   return {
-    ...defaults, ...data, v: VERSION, settings, achievementDates, work: data.v === VERSION || data.work !== undefined ? validateWork(data.work) : defaults.work,
+    ...defaults, ...data, v: VERSION, settings, achievementDates, work, finance,
     dashboard: normalizeDashboard(data.dashboard), sidebarCollapsed: data.sidebarCollapsed === true
   };
 }

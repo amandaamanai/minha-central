@@ -16,7 +16,23 @@ Aplicativo de organização pessoal com visão geral personalizável, agenda int
 - Pesquise pelo título ou código acima do Kanban, veja o total dos cartões por coluna e, se quiser, oculte as entregas anteriores ao dia atual. O histórico continua disponível. Arraste cartões entre as colunas ou use o seletor de status. Confirme a entrega efetiva ao finalizar. A previsão inicial usa sete dias corridos mantendo o horário local. Reabrir uma entrega retira seu valor do produzido e registra as datas anteriores no histórico.
 - Em **Contas de IA**, adicione ferramentas e associe vários e-mails a uma atividade. Expanda as contas por ferramenta e use **Copiar e-mail**. Contas inativas permanecem no histórico. Guarde senhas, chaves, tokens e cookies fora do aplicativo.
 - Em **Histórico**, consulte um mês ou ano por cadastro ou entrega e exporte CSV com os filtros ativos. Os arquivos CSV e JSON podem conter links, e-mails e valores. Guarde-os em local privado.
-- Correções ficam vinculadas à entrega, sem nova cobrança automática. Valores com data de liberação prevista atingida ainda dependem de confirmação na plataforma. Alertas de prazo são atualizados enquanto a página está aberta.
+- Correções ficam vinculadas à entrega, sem nova cobrança automática. Confira as datas e confirme manualmente a liberação em Ganhos e recebimentos após verificar a plataforma. Alertas de prazo são atualizados enquanto a página está aberta.
+
+## Ganhos e recebimentos
+
+Em **Trabalho → Ganhos e recebimentos**, use **Resumo**, **Liberações**, **Saques**, **Calendário**, **Metas** e **Histórico**. O resumo separa os fluxos do período dos saldos atuais.
+
+1. Finalize uma atividade no MeuGuru e registre a data efetiva de entrega. As entregas cadastradas antes da Fase 04 entram na conferência com sua previsão, que pode ser ajustada mediante justificativa.
+2. Em **Liberações**, confirme uma entrega por vez ou selecione várias com a mesma data efetiva. Se houver diferença no valor, informe o valor confirmado e o motivo. Excedentes ficam em conferência e fora do saldo sacável. O valor original da atividade continua no histórico.
+3. Em **Saques**, registre uma solicitação já feita na plataforma usando os valores disponíveis. Use **Registrar saque integral** para preencher todas as atividades e os valores disponíveis. Ajuste as alocações quando quiser registrar um saque parcial.
+4. Confirme o recebimento efetivo por saque. Os valores parciais mantêm o restante pendente. Um valor acima do saldo exige observação. A diferença permanece no histórico, separada dos valores conciliados. Para corrigir a data de uma solicitação, estorne o recebimento se houver, cancele a solicitação com justificativa e registre novamente com a data correta.
+5. Cancele o saldo pendente ou estorne uma confirmação com justificativa. As alocações e o histórico são preservados. Atividades com liberação vinculada podem ser arquivadas. Alterações do valor original, reabertura e exclusão ficam bloqueadas para preservar os vínculos.
+
+O calendário apresenta totais separados por tipo de evento e atalhos para as previsões de 7, 15 e 30 dias. Em **Calendário** ou na **Agenda integrada**, ative os tipos que deseja ver também na agenda. Previsões financeiras ficam fora da Próxima missão. Em **Metas**, configure valores por mês e os dias habituais de trabalho, copie a configuração do mês anterior e compare a projeção estatística com o saldo de saques previstos. Em **Histórico**, use os filtros e exporte CSVs separados de atividades, saques e recebimentos.
+
+Os registros são manuais e locais. A Minha Central guarda o destino em texto opcional, sem conectar à plataforma ou a bancos. O histórico de saques e estornos permite reconciliar os valores. Cada recebimento tem um identificador estável para futura integração bancária. Proteja os CSVs e o backup JSON, que podem conter dados financeiros.
+
+As capturas da Fase 04 foram feitas com um relógio simulado em 06/01/2027 para verificar uma entrega de dezembro com liberação em janeiro. As telas publicadas usam a data e o horário do dispositivo.
 
 ## Tecnologias
 
@@ -61,7 +77,7 @@ Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no
 
 **Carregar dados de exemplo** abre uma demonstração isolada na aba. Use **Remover exemplos e voltar aos meus dados** ou recarregue a página para voltar aos registros pessoais. Backups antigos que já misturaram exemplos e registros de estudo precisam de revisão individual antes de excluir itens.
 
-Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru. A aplicação importa backups dos esquemas 1, 2, 3 e 4. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 4 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
+Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros. A aplicação importa backups dos esquemas 1 a 5. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 5 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 
 Se mudar de domínio, protocolo, porta, perfil ou dispositivo, os dados da outra origem não são acessíveis. Caso os dados só estejam no navegador anterior, mantenha o protótipo acessível e exporte o valor da chave `painel-estudos-v1` pelas ferramentas de armazenamento do próprio navegador. Salve esse valor como JSON em local privado e importe pela Minha Central. Dados disponíveis apenas na nuvem anterior precisam primeiro chegar ao navegador do protótipo.
 
