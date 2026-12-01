@@ -33,14 +33,29 @@ export function readPeriod(form, { annual=false, fallback='' } = {}) {
 const textarea = (label,name,value='') => `<label>${label}<textarea name="${name}">${esc(value)}</textarea></label>`;
 const checks = (label,name,items,selected) => `<fieldset class="mg-checks"><legend>${label}</legend>${items.length ? items.map(([id,text])=>`<label><input type="checkbox" name="${name}" value="${esc(id)}"${selected.includes(id)?' checked':''}> ${esc(text)}</label>`).join('') : '<p class="muted small">Nenhum registro disponível.</p>'}</fieldset>`;
 
+let toastTimer, toast, dialogIndex = 0;
+export function notify(message) {
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.className = 'mg-toast';
+    toast.setAttribute('role','status');
+    document.body.append(toast);
+  }
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toastTimer = setTimeout(()=>{ toast.textContent = ''; },3500);
+}
+
 export function dialog(title, content, submit, label = 'Salvar') {
   const panel = document.createElement('dialog');
   panel.className = 'mg-dialog';
-  panel.setAttribute('aria-labelledby','mg-dialog-title');
-  panel.innerHTML = `<form><header><h2 id="mg-dialog-title">${esc(title)}</h2><button type="button" data-close class="sm">Fechar</button></header>
+  const titleId = 'mg-dialog-title-' + ++dialogIndex;
+  panel.setAttribute('aria-labelledby',titleId);
+  panel.innerHTML = `<form><header><h2 id="${titleId}">${esc(title)}</h2><button type="button" data-close class="sm">Fechar</button></header>
   <div class="mg-dialog-body">${content}<p class="mg-error" role="alert"></p></div><footer><button class="pri" type="submit">${label}</button></footer></form>`;
   const focus = document.activeElement;
   panel.querySelector('[data-close]').onclick = () => panel.close();
+  panel.addEventListener('input',()=>{ panel.querySelector('.mg-error').textContent=''; });
   panel.querySelector('form').onsubmit = event => {
     event.preventDefault();
     try {

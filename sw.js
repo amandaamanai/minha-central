@@ -1,5 +1,5 @@
 const prefix = 'minha-central:' + self.registration.scope + ':';
-const cacheName = prefix + '5';
+const cacheName = prefix + '6';
 const assets = [
   './', './index.html', './manifest.webmanifest',
   './assets/icons/central.svg', './assets/icons/central-192.png', './assets/icons/central-512.png',
@@ -15,7 +15,9 @@ const assets = [
   './js/modules/dashboard/data.js', './js/modules/dashboard/view.js', './js/modules/dashboard/customize.js',
   './js/modules/dashboard/future.js', './css/meuguru.css',
   './js/modules/meuguru/model.js', './js/modules/meuguru/report.js', './js/modules/meuguru/validation.js',
-  './js/modules/meuguru/dates.js', './js/modules/meuguru/forms.js', './js/modules/meuguru/view.js', './js/modules/meuguru/controller.js'
+  './js/modules/meuguru/dates.js', './js/modules/meuguru/forms.js', './js/modules/meuguru/view.js', './js/modules/meuguru/controller.js',
+  './js/modules/ganhos/model.js', './js/modules/ganhos/report.js', './js/modules/ganhos/validation.js',
+  './js/modules/ganhos/view.js', './js/modules/ganhos/controller.js'
 ].map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', event => {

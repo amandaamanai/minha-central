@@ -27,13 +27,10 @@ const finance = data => metrics([
 ]);
 const disclosure = '<p class="small muted">Previsão atingida indica apenas que a data prevista chegou. A liberação, o saque e o recebimento ainda dependem de confirmação.</p>';
 
-export function dashboard(work, month, route) {
+export function dashboard(work, month, monthlyGoal) {
   const data = report(work,month);
   const filter = `<div class="mg-period">${periodFields(month,{dashboard:true})}</div>`;
-  if (route === 'ganhos') return top('Ganhos e recebimentos','Acompanhe o valor líquido previsto e o produzido a partir das entregas reais.',filter)
-    + finance(data) + `<section class="card mg-section">${disclosure}</section>`
-    + barChart('Evolução mensal de ganhos',data.months,monthLabel,money);
-  const goal = work.preferences.goal;
+  const goal = monthlyGoal ?? work.preferences.goal;
   return top('Visão geral do MeuGuru','Acompanhe prazos atuais e a produção do mês selecionado.',filter + btn('prefs','Preferências') + btn('new','Nova atividade','','pri'))
   + metrics([['A fazer',data.todo],['Em andamento',data.doing],['Atrasadas',data.late],['Entregas de hoje',data.today],
     ['Próximas 24 horas',data.soon],['Correções pendentes',data.pendingCorrections],['Finalizadas no mês',data.count],['Valor médio por atividade',money(data.average)]],'mg-metrics-primary')
@@ -152,7 +149,7 @@ export function detailBody(work,item) {
   ${btn('delete','Excluir',item.id,'sm danger')}${statusSelect(item)}</div>
   <p><b>${money(item.cents)}</b> · Prazo ${stamp(item.due)} · <span data-countdown="${item.id}">${urgency(item,work.preferences).text}</span></p>
   <p class="small">Cadastro: ${stamp(item.created)} · Início: ${stamp(item.started)} · Entrega: ${stamp(item.delivered)}</p>
-  <p class="small">Liberação prevista: ${stamp(item.release)} ${item.release?btn('release','Ajustar previsão',item.id):''}</p>
+  <p class="small">Liberação prevista: ${stamp(item.release)} ${item.release?`<button type="button" class="sm" data-fin="forecast" data-id="${item.id}">Ajustar previsão</button>`:''}</p>
   <p class="small">${esc(lookup(work.categories,item.category))} · ${esc(toolNames(work,item)||'Sem IA')}${emails(work,item)?' · '+esc(emails(work,item)):''}</p>
   ${item.notes?`<p class="mg-notes">${esc(item.notes)}</p>`:''}
   ${activityLinks(item)}

@@ -68,3 +68,29 @@
 @media (max-width: 899px) {
   .mg-toast { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
 }
+
+.fin-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; align-items:end; }
+.fin-fields button { justify-self:start; margin-bottom:4px; }
+.fin-table { max-width:100%; }
+.fin-table td { min-width:86px; }
+.fin-table td:has(.row) { min-width:180px; }
+.fin-calendar { overflow:auto; }
+.fin-calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(70px,1fr)); gap:4px; text-align:center; min-width:510px; }
+.fin-calendar-grid > button { min-height:76px; padding:4px; border-radius:10px; display:grid; align-content:start; gap:2px; text-align:left; min-width:0; }
+.fin-calendar-grid > button[aria-pressed="true"] { border-color:#79518d; box-shadow:inset 0 0 0 1px #79518d; }
+.fin-event { display:inline-block; padding:2px 5px; border-radius:7px; font-weight:750; font-size:.71rem; overflow-wrap:anywhere; }
+.fin-forecast { background:#FFF1C8; color:#664A13; }
+.fin-release { background:#EADDF6; color:#59376F; }
+.fin-withdrawal { background:#DDEBFA; color:#264F74; }
+.fin-receipt { background:#DDF0E5; color:#286149; }
+.fin-pending { background:#F8DADF; color:#852E40; }
+.fin-chart { display:grid; gap:6px; max-height:280px; overflow:auto; }
+.fin-chart-row { display:grid; grid-template-columns:minmax(75px,1fr) minmax(50px,2fr) auto; gap:5px; align-items:center; font-size:.75rem; }
+.fin-chart-row .secondary { margin-top:3px; }
+.fin-chart-row .secondary i { background:#428967; }
+@media (min-width: 900px) {
+  .fin [data-metric-count="3"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (min-width: 1180px) {
+  .fin [data-metric-count="5"] { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
