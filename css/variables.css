@@ -1,5 +1,5 @@
 :root{
-  --bg:#F6F7FB; --surface:#FFFFFF; --ink:#1B2133; --muted:#6A7186; --line:#E7E9F1; --soft:#EFF1F7;
+  --bg:#F6F7FB; --surface:#FFFFFF; --ink:#25283B; --muted:#6B7280; --line:#E7E9F1; --soft:#EFF1F7;
   --uni:#4958D8; --uni-soft:#ECEEFF; --con:#1B8069; --con-soft:#E2F5EF;
   --warn:#B33B2A; --warn-soft:#FDECE8; --gold:#9A6A00; --gold-soft:#FFF3D9;
   --f-head:'Manrope','Segoe UI',system-ui,sans-serif; --f-body:'Manrope','Segoe UI',system-ui,sans-serif;

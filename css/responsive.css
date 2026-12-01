@@ -1,8 +1,5 @@
 @media (max-width:560px){.hero{grid-template-columns:1fr}}
 @media (min-width:900px){
-  body{padding-block:28px 48px}
-  .shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px}
-  .side{display:block;position:sticky;top:28px;align-self:start}
   .tabbar{display:none}
   .hgrid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
   .mini{bottom:16px}

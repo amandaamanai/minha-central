@@ -1,0 +1,115 @@
+import { icon } from '../../components/icons.js';
+import { addDays, esc, fmt, hm, parse } from '../../core/utils.js';
+import { academicIndicators, selectMission, weekDates } from './data.js';
+import { visibleCards } from './preferences.js';
+
+const longDate = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const planned = {
+  work: ['MeuGuru', 'briefcase', 'Atividades e entregas', 'meuguru'],
+  earnings: ['Ganhos profissionais', 'wallet', 'Produção, liberação e saque', 'ganhos'],
+  finance: ['Finanças pessoais', 'wallet', 'Saldos e próximas contas', 'financeiro'],
+  training: ['Treinos', 'activity', 'Planejamento semanal', 'treinos'],
+  habits: ['Hábitos', 'check', 'Acompanhamento diário', 'habitos'],
+  'future-finance': ['Metas financeiras', 'target', 'Renda e economia', 'metas-financeiras'],
+  'future-health': ['Metas de hábitos e treinos', 'heart', 'Evolução da rotina', 'habitos']
+};
+const labels = { task: 'Atividade', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos' };
+const glyphs = { task: 'file', exam: 'cal', rev: 'repeat', study: 'book', cycle: 'target' };
+
+export function eventDetails(item) {
+  return [labels[item.kind], item.s?.name, item.time, item.date && `Prazo ${fmt(item.date)}`].filter(Boolean).join(' · ');
+}
+
+const title = (label, glyph) => `<div class="dash-card-head"><span class="dash-icon">${icon(glyph, 19)}</span><h2>${label}</h2></div>`;
+const progress = (percent, label) => `<div class="bar" role="progressbar" aria-label="${label}" aria-valuenow="${percent}"><i style="width:${percent}%"></i></div>`;
+
+function academicCard(area, record) {
+  const uni = area === 'uni';
+  const label = uni ? 'Universidade' : 'Concurso';
+  return `${title(label, uni ? 'grad' : 'target')}
+    <div class="dash-metric"><strong>${hm(record.minutes)}</strong><span>de ${hm(record.goal)} hoje</span></div>
+    ${progress(record.progress, 'Meta diária de ' + label)}
+    <div class="dash-counts">${uni
+      ? `<span><b>${record.tasks}</b> atividades pendentes</span><span><b>${record.exams}</b> próximas provas</span>`
+      : `<span><b>${record.reviews}</b> revisões pendentes</span><span><b>${record.topics}%</b> dos conteúdos</span>`}</div>`;
+}
+
+function futureCard([label, glyph, subtitle, route]) {
+  return `${title(label, glyph)}<p class="muted small">${subtitle}</p><a class="future-link" href="#${route}">Em uma próxima fase ${icon('chevron', 13)}</a>`;
+}
+
+function week(selected, date, events) {
+  const counts = new Map();
+  for (const event of events) if (!event.done) counts.set(event.date, (counts.get(event.date) || 0) + 1);
+  return `<div class="dash-week">
+    <button type="button" class="square" data-act="dash-date" data-id="previous" aria-label="Semana anterior">${icon('left', 17)}</button>
+    <div class="week">${weekDates(selected).map((day, index) => {
+      const count = counts.get(day) || 0;
+      return `<button class="wd${day === selected ? ' selected' : ''}${day === date ? ' today' : ''}" data-act="dash-date" data-id="${day}"
+         aria-label="${longDate.format(parse(day))}${count ? ', ' + count + (count === 1 ? ' compromisso' : ' compromissos') : ''}" aria-pressed="${day === selected}"${day === date ? ' aria-current="date"' : ''}>
+        <span class="wl">${weekdays[index]}</span><span class="wn">${parse(day).getDate()}</span><span class="wdot${count ? ' on' : ''}"></span></button>`;
+    }).join('')}</div>
+    <button type="button" class="square" data-act="dash-date" data-id="next" aria-label="Próxima semana">${icon('chevron', 17)}</button>
+    <button type="button" class="sm today-reset" data-act="dash-date" data-id="today">Hoje</button>
+  </div>`;
+}
+
+function missionView(item, date, markBar) {
+  if (!item) return `${title('Próxima missão', 'target')}<p class="muted">Nenhuma missão pendente.</p><a class="quiet-link" href="#foco">Ir para o cronômetro ${icon('chevron', 15)}</a>`;
+  const overdue = item.kind === 'task' && item.date < date;
+  const action = item.kind === 'rev' ? 'review-one' : item.kind === 'cycle' ? 'cycle-focus' : item.kind === 'task' ? 'task-done' : 'studied';
+  const actionLabel = item.kind === 'rev' ? 'Revisar' : item.kind === 'cycle' ? 'Iniciar foco' : 'Concluir';
+  return `<div class="row sb">${title('Próxima missão', 'target')}<span class="tag ${overdue ? 'warn' : 'gold'}">${overdue ? 'Em atraso' : item.kind === 'task' ? 'Prazo próximo' : 'Prioridade de estudo'}</span></div>
+    <h3 class="mission-name">${esc(item.title)}</h3><p class="muted small">${esc(eventDetails(item))}</p>
+    ${markBar(item.k?.mark || item.t?.mark, item.s?.color)}
+    <div class="row mission-actions"><button class="pri sm" data-act="${action}" data-id="${item.id}">${actionLabel}</button>
+    ${item.kind !== 'cycle' ? `<button class="sm ghost" data-act="mark" data-id="${item.id}">Onde parei</button>` : ''}</div>`;
+}
+
+export function dashboardView({ state, date, selected, events, reviews, todayItems, plans, focusCard, renderItems, markBar, achievements, streak, expandedIndicators }) {
+  const report = academicIndicators(state, events, reviews, date);
+  const current = todayItems();
+  const hours = new Date().getHours();
+  const salutation = hours < 12 ? 'Bom dia' : hours < 18 ? 'Boa tarde' : 'Boa noite';
+  const name = state.settings.displayName.trim();
+  const mission = selectMission([...events.filter(event => event.kind === 'task'), ...current.filter(item => item.kind !== 'task')], date);
+  const upcoming = events.filter(event => !event.done && event.kind !== 'rev' && event.date > date && event.date <= addDays(date, 7))
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  const daily = events.filter(event => event.date === selected && (selected !== date || event.kind === 'exam' || (event.kind === 'task' && event.done && event.k.doneAt !== date)));
+  const extra = selected === date ? current : (plans[selected] || []).map(({ t, s }) => ({ id: t.id, kind: 'study', t, s, title: t.name, date: s.exam, period: s.period }));
+  const agenda = [...daily, ...extra].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)));
+  const minWeek = state.sessions.filter(session => session.date >= weekDates(date)[0] && session.date <= date).reduce((total, session) => total + session.min, 0);
+  const unlocked = achievements.filter(item => item.ok);
+  const recent = [...unlocked].filter(item => state.achievementDates[item.n])
+    .sort((a, b) => state.achievementDates[b.n] - state.achievementDates[a.n]).slice(0, 2);
+  const renderers = {
+    uni: () => academicCard('uni', report.uni),
+    con: () => academicCard('con', report.con),
+    mission: () => missionView(mission, date, markBar),
+    agenda: () => `<div class="row sb">${title('Agenda diária', 'cal')}<time datetime="${selected}" class="tag">${longDate.format(parse(selected))}</time></div>${renderItems(agenda)}`,
+    upcoming: () => `${title('Próximos compromissos', 'cal')}${upcoming.length
+      ? `<ul class="upcoming-list">${upcoming.map(event => `<li><time datetime="${event.date}">${fmt(event.date)}</time><span>${esc(event.title)}<small>${labels[event.kind]}</small></span></li>`).join('')}</ul>`
+      : '<p class="muted small">Nenhum compromisso nos próximos 7 dias.</p>'}<a class="quiet-link" href="#calendario">Ver agenda integrada ${icon('chevron', 15)}</a>`,
+    reviews: () => `${title('Revisões pendentes', 'repeat')}<div class="dash-metric"><strong>${reviews.length}</strong><span>na fila de hoje</span></div><a class="quiet-link" href="#revisoes">Abrir revisões ${icon('chevron', 15)}</a>`,
+    goals: () => `${title('Metas acadêmicas', 'target')}${['uni', 'con'].map(area => `<div class="goal-line theme-${area}"><div class="row sb"><b>${area === 'uni' ? 'Universidade' : 'Concurso'}</b><span>${report[area].progress}%</span></div>${progress(report[area].progress, 'Meta diária')}</div>`).join('')}`,
+    weekly: () => `${title('Progresso semanal', 'chart')}<div class="dash-metric"><strong>${hm(minWeek)}</strong><span>nesta semana</span></div><p class="muted small">${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} de estudo</p><a class="quiet-link" href="#progresso">Ver desempenho ${icon('chevron', 15)}</a>`,
+    achievements: () => `${title('Conquistas recentes', 'trophy')}<p class="muted small">${recent.length ? esc(recent.map(item => item.n).join(' · ')) : unlocked.length ? 'Nenhuma conquista recente registrada.' : 'As conquistas aparecem conforme seu progresso.'}</p><a href="#conquistas" class="quiet-link">Ver conquistas ${icon('chevron', 15)}</a>`,
+    focus: () => focusCard()
+  };
+  const region = key => visibleCards(state.dashboard, key).map(card => {
+    const theme = { uni: 'uni', con: 'con', mission: 'routine', agenda: 'routine', earnings: 'work', habits: 'training', 'future-finance': 'finance', 'future-health': 'training' }[card.id] || card.id;
+    const contents = renderers[card.id]?.() ?? futureCard(planned[card.id]);
+    return `<section data-card="${card.id}" class="dash-card${key === 'indicators' && planned[card.id] ? ' planned-indicator' : ''} size-${card.size} theme-${theme}${card.highlight ? ' emphasized' : ''}${card.id === 'focus' ? ' dash-focus' : ' card'}">${contents}</section>`;
+  }).join('');
+  const hasPlanned = visibleCards(state.dashboard, 'indicators').some(card => planned[card.id]);
+  const indicators = region('indicators'), main = region('main'), side = region('side');
+  return `<div class="dashboard">
+    <section class="card dash-hero theme-routine"><div class="dash-hero-top"><div><p>${longDate.format(parse(date))}</p><h2>${salutation}${name ? ', ' + esc(name) : ''}</h2></div><span class="dash-icon">${icon('cal', 24)}</span></div>
+      ${week(selected, date, events)}</section>
+    ${state.demo ? '<div class="card demo-alert row sb"><span>Você está vendo dados de exemplo.</span><button class="sm" data-act="reset">Apagar exemplos</button></div>' : ''}
+    ${indicators ? `<section aria-label="Indicadores" class="dash-indicators${expandedIndicators ? ' is-expanded' : ''}">${indicators}${hasPlanned ? `<button type="button" class="sm planned-toggle" data-act="toggle-planned" aria-expanded="${expandedIndicators}">${expandedIndicators ? 'Recolher módulos futuros' : 'Ver módulos futuros'} ${icon(expandedIndicators ? 'up' : 'down', 15)}</button>` : ''}</section>` : ''}
+    ${main || side ? `<div class="dash-workspace${main && side ? ' with-sidebar' : ''}">${main ? `<div class="dash-primary">${main}</div>` : ''}${side ? `<aside aria-label="Resumo complementar" class="dash-secondary">${side}</aside>` : ''}</div>`
+      : indicators ? '' : '<div class="empty">Nenhum cartão visível. Use Personalizar painel para escolher o que aparece aqui.</div>'}
+  </div>`;
+}
