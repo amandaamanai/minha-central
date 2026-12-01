@@ -20,7 +20,7 @@ test('preserva preferências, nome e menu após gravação, recarga e backup', (
   Object.assign(card, { visible: false, size: 'wide', highlight: false });
   state.dashboard.modules.trabalho = false;
   writer.save(state);
-  assert.equal(JSON.parse(data.get(STORAGE_KEY)).v, 4);
+  assert.equal(JSON.parse(data.get(STORAGE_KEY)).v, 5);
   assert.deepEqual(createStorage(backend).load(), state);
   assert.deepEqual(importBackup(exportBackup(state)), state);
 });
@@ -58,7 +58,7 @@ test('migra uma gravação da Fase 1 sem perder registros e sem escrever na prim
     setItem: () => assert.fail('A leitura não deve gravar')
   });
   const loaded = storage.load();
-  assert.equal(loaded.v, 4);
+  assert.equal(loaded.v, 5);
   assert.deepEqual(loaded.subjects, state.subjects);
   assert.deepEqual(loaded.sessions, state.sessions);
   assert.deepEqual(loaded.dashboard, defaultDashboard());
