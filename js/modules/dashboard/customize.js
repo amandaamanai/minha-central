@@ -17,7 +17,7 @@ export function openCustomizer(initial, apply) {
   const announce = message => { dialog.querySelector('output').textContent = message; };
   function render(focusId, direction) {
     const position = body.scrollTop;
-    body.innerHTML = `<fieldset class="module-options"><legend>Módulos no painel</legend>${modules.map(([id, label]) => `<label><input type="checkbox" data-module="${id}"${draft.modules[id] ? ' checked' : ''}> ${label}</label>`).join('')}</fieldset>
+    body.innerHTML = `<fieldset class="module-options"><legend>Módulos no painel</legend>${modules.map(([id, label]) => `<label><input type="checkbox" data-module="${id}"${draft.modules[id] ? ' checked' : ''}> ${label}</label>`).join('')}<label class="future-option"><input type="checkbox" data-show-future${draft.showFutureCards ? ' checked' : ''}> Exibir cartões de módulos futuros</label></fieldset>
     ${[['indicators','Indicadores'],['main','Agenda e tarefas'],['side','Coluna complementar']].map(([region, label]) => {
       const entries = draft.cards.filter(card => definitions.get(card.id)[3] === region);
       return `<fieldset class="card-options"><legend>${label}</legend>${entries.map((card, i) => {
@@ -37,6 +37,7 @@ export function openCustomizer(initial, apply) {
     }
   }
   dialog.addEventListener('change', ({ target }) => {
+    if (target.hasAttribute('data-show-future')) draft.showFutureCards = target.checked;
     if (target.dataset.module) draft.modules[target.dataset.module] = target.checked;
     if (target.dataset.field) {
       const card = draft.cards.find(item => item.id === target.closest('[data-card-id]').dataset.cardId);

@@ -22,11 +22,13 @@ export const modules = [
   ['principal', 'Organização'], ['estudos', 'Estudos'], ['trabalho', 'Trabalho'],
   ['financas', 'Finanças'], ['vida', 'Vida pessoal']
 ];
+const futureModules = new Set(['trabalho', 'financas', 'vida']);
 export const sizes = [['small', 'Pequeno'], ['medium', 'Médio'], ['wide', 'Amplo']];
 const validSizes = new Set(sizes.map(([id]) => id));
 
 export function defaultDashboard() {
   return {
+    showFutureCards: true,
     modules: Object.fromEntries(modules.map(([id]) => [id, true])),
     cards: cards.map(([id, , , region]) => ({
       id, visible: !id.startsWith('future-'), size: region === 'indicators' ? 'small' : 'medium', highlight: id === 'uni' || id === 'con'
@@ -50,6 +52,7 @@ export function normalizeDashboard(value) {
     remaining.delete(card.id);
   }
   return {
+    showFutureCards: value?.showFutureCards !== false,
     modules: Object.fromEntries(modules.map(([id]) => [id, value?.modules?.[id] !== false])),
     cards: [...ordered, ...remaining.values()]
   };
@@ -80,6 +83,7 @@ export function shiftCard(layout, id, direction) {
 export function visibleCards(layout, region) {
   return layout.cards.filter(card => {
     const definition = definitions.get(card.id);
-    return card.visible && definition?.[3] === region && layout.modules[definition[2]];
+    return card.visible && definition?.[3] === region && layout.modules[definition[2]]
+      && (layout.showFutureCards !== false || !futureModules.has(definition[2]));
   });
 }

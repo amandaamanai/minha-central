@@ -1,5 +1,5 @@
 const prefix = 'minha-central:' + self.registration.scope + ':';
-const cacheName = prefix + '2';
+const cacheName = prefix + '3';
 const assets = [
   './', './index.html', './manifest.webmanifest',
   './assets/icons/central.svg', './assets/icons/central-192.png', './assets/icons/central-512.png',

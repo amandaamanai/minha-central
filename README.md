@@ -5,7 +5,7 @@ Aplicativo de organização pessoal com visão geral personalizável, agenda int
 ## Visão geral e navegação
 
 - Use a semana de segunda a domingo para selecionar o dia da agenda. **Hoje** volta à data atual. A **Próxima missão** usa prazos, revisões e conteúdos de estudo.
-- Em **Personalizar painel**, escolha os módulos e os cartões, mude o tamanho e o destaque e reorganize cada região por arrastar ou pelos botões de mover. Use **Salvar painel** para aplicar, inclusive após restaurar o padrão. No celular, os indicadores de módulos futuros ficam acessíveis por **Ver módulos futuros**.
+- Em **Personalizar painel**, escolha os módulos e os cartões, mude o tamanho e o destaque e reorganize cada região por arrastar ou pelos botões de mover. Use **Salvar painel** para aplicar, inclusive após restaurar o padrão. Use **Exibir cartões de módulos futuros** para alterná-los de uma vez, preservando as escolhas individuais. No celular, os indicadores de módulos futuros ficam acessíveis por **Ver módulos futuros**.
 - No desktop, recolha o menu lateral pelo botão inferior. No celular, use **Hoje**, **Estudos**, **Trabalho**, **Finanças** e **Mais**. A opção **Mais** lista todas as áreas.
 - Use **+ Novo** para cadastrar disciplinas, matérias, atividades, tempo, questões e simulados. Em **Configurações**, o nome de exibição é opcional e aparece na saudação.
 

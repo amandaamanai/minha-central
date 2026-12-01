@@ -107,3 +107,21 @@ test('prioriza atraso, prazo próximo, revisão e estudo e ignora itens concluí
   assert.equal(selectMission([study, done], today), study);
   assert.equal(selectMission([far, done], today), null);
 });
+
+test('oculta os cartões de módulos futuros em todas as regiões e preserva escolhas individuais', () => {
+  const state = emptyState();
+  const work = state.dashboard.cards.find(card => card.id === 'work');
+  const savings = state.dashboard.cards.find(card => card.id === 'future-finance');
+  work.visible = false;
+  savings.visible = true;
+  state.dashboard.showFutureCards = false;
+  const restored = importBackup(exportBackup(state));
+  const { dashboard } = restored;
+  assert.equal(dashboard.showFutureCards, false);
+  assert.deepEqual(visibleCards(dashboard, 'indicators').map(({ id }) => id), ['uni', 'con']);
+  assert.ok(!visibleCards(dashboard, 'side').some(card => card.id === savings.id));
+  dashboard.showFutureCards = true;
+  assert.ok(!visibleCards(dashboard, 'indicators').some(card => card.id === work.id));
+  assert.ok(visibleCards(dashboard, 'side').some(card => card.id === savings.id));
+  assert.equal(normalizeDashboard({}).showFutureCards, true);
+});

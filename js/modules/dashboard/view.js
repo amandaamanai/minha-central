@@ -51,7 +51,6 @@ function week(selected, date, events) {
         <span class="wl">${weekdays[index]}</span><span class="wn">${parse(day).getDate()}</span><span class="wdot${count ? ' on' : ''}"></span></button>`;
     }).join('')}</div>
     <button type="button" class="square" data-act="dash-date" data-id="next" aria-label="Próxima semana">${icon('chevron', 17)}</button>
-    <button type="button" class="sm today-reset" data-act="dash-date" data-id="today">Hoje</button>
   </div>`;
 }
 
@@ -100,12 +99,12 @@ export function dashboardView({ state, date, selected, events, reviews, todayIte
   const region = key => visibleCards(state.dashboard, key).map(card => {
     const theme = { uni: 'uni', con: 'con', mission: 'routine', agenda: 'routine', earnings: 'work', habits: 'training', 'future-finance': 'finance', 'future-health': 'training' }[card.id] || card.id;
     const contents = renderers[card.id]?.() ?? futureCard(planned[card.id]);
-    return `<section data-card="${card.id}" class="dash-card${key === 'indicators' && planned[card.id] ? ' planned-indicator' : ''} size-${card.size} theme-${theme}${card.highlight ? ' emphasized' : ''}${card.id === 'focus' ? ' dash-focus' : ' card'}">${contents}</section>`;
+    return `<section data-card="${card.id}" class="dash-card${planned[card.id] ? ' planned-card' : ''}${['reviews', 'weekly', 'achievements'].includes(card.id) ? ' compact-card' : ''} size-${card.size} theme-${theme}${card.highlight ? ' emphasized' : ''}${card.id === 'focus' ? ' dash-focus' : ' card'}">${contents}</section>`;
   }).join('');
   const hasPlanned = visibleCards(state.dashboard, 'indicators').some(card => planned[card.id]);
   const indicators = region('indicators'), main = region('main'), side = region('side');
   return `<div class="dashboard">
-    <section class="card dash-hero theme-routine"><div class="dash-hero-top"><div><p>${longDate.format(parse(date))}</p><h2>${salutation}${name ? ', ' + esc(name) : ''}</h2></div><span class="dash-icon">${icon('cal', 24)}</span></div>
+    <section class="card dash-hero theme-routine"><div class="dash-hero-top"><div><p>${longDate.format(parse(date))}</p><h2>${salutation}${name ? ', ' + esc(name) : ''}</h2></div><div class="dash-hero-actions"><button type="button" class="sm today-reset" data-act="dash-date" data-id="today">Hoje</button><span class="dash-icon">${icon('cal', 24)}</span></div></div>
       ${week(selected, date, events)}</section>
     ${state.demo ? '<div class="card demo-alert row sb"><span>Você está vendo dados de exemplo.</span><button class="sm" data-act="reset">Apagar exemplos</button></div>' : ''}
     ${indicators ? `<section aria-label="Indicadores" class="dash-indicators${expandedIndicators ? ' is-expanded' : ''}">${indicators}${hasPlanned ? `<button type="button" class="sm planned-toggle" data-act="toggle-planned" aria-expanded="${expandedIndicators}">${expandedIndicators ? 'Recolher módulos futuros' : 'Ver módulos futuros'} ${icon(expandedIndicators ? 'up' : 'down', 15)}</button>` : ''}</section>` : ''}
