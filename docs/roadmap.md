@@ -14,10 +14,13 @@ Kanban com A fazer, Fazendo e Finalizado, cadastro de atividades e correções e
 
 ## Fase 4 — Liberações, saques e recebimentos
 
-Registrar confirmações de liberação, pedidos de saque, recebimentos, metas de renda e calendário de recebimentos. Reutilizar o valor líquido e a previsão vinculados a cada entrega do MeuGuru.
+Confirmações de liberação, alocações de saques, recebimentos, divergências, cancelamentos, estornos, metas e calendário financeiro. As previsões reaproveitam as entregas do MeuGuru. Os recebimentos têm uma chave estável para futura integração.
+
+## Fase 5 — Finanças pessoais
+
+Contas bancárias, receitas, despesas, cartões de crédito, compras parceladas, contas recorrentes, metas de economia e projeção de saldo pessoal. Vincular os recebimentos do MeuGuru a entradas bancárias pelo identificador de origem para evitar duplicidades.
 
 ## Fases posteriores
 
-- **Finanças pessoais**. Incluir contas, transferências, receitas, despesas, faturas, parcelamentos, compromissos recorrentes e metas.
 - **Universidade**. Organizar o histórico por semestre e adicionar horários recorrentes.
 - **Vida pessoal e agenda**. Adicionar treinos, hábitos e novos tipos de eventos ao calendário, com planejamento manual e automático.
