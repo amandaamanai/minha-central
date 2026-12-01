@@ -1,15 +1,5 @@
 import { icon } from '../../components/icons.js';
 
-const work = {
-  title: 'MeuGuru', color: 'work', icon: 'briefcase',
-  summary: 'Acompanhe futuramente de uma a três entregas diárias, com histórico mensal.',
-  items: ['Quadro Kanban com A fazer, Fazendo e Finalizado', 'Código, título, prazo com horário, valor líquido e correções', 'Ferramentas de IA associadas a contas por e-mail', 'Links, observações e histórico mensal']
-};
-const earnings = {
-  title: 'Ganhos e recebimentos', color: 'work', icon: 'wallet',
-  summary: 'Acompanhe a produção, a liberação e a confirmação de cada recebimento.',
-  items: ['Liberação prevista sete dias corridos após a entrega efetiva', 'Saldo disponível e pedidos de saque sem valor mínimo', 'Recebimentos confirmados, normalmente no dia da solicitação', 'Calendário financeiro e metas de renda']
-};
 const finance = {
   title: 'Finanças pessoais', color: 'finance', icon: 'wallet',
   summary: 'Planeje suas contas e acompanhe o saldo ao longo do mês.',
@@ -26,7 +16,6 @@ const schedules = {
   items: ['Horários recorrentes por disciplina e semestre letivo', 'Integração com provas, atividades e planejamento na agenda']
 };
 export const futurePages = new Map([
-  ['meuguru', work], ['meuguru-atividades', work], ['ia', work], ['ganhos', earnings],
   ['financeiro', finance], ['transacoes', finance], ['contas', finance], ['cartoes', finance], ['metas-financeiras', finance],
   ['treinos', wellness], ['habitos', wellness], ['horarios', schedules]
 ]);

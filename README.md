@@ -1,6 +1,6 @@
 # Minha Central
 
-Aplicativo de organização pessoal com visão geral personalizável, agenda integrada e ferramentas de estudo universitário e de concurso. As páginas do MeuGuru, de finanças e de vida pessoal apresentam os recursos planejados para a expansão. O planejamento das próximas fases está no [roadmap](docs/roadmap.md).
+Aplicativo de organização pessoal com visão geral personalizável, agenda integrada e ferramentas de estudo universitário e de concurso. O MeuGuru reúne atividades profissionais, contas de IA, prazos e histórico de entregas. Finanças pessoais e vida pessoal apresentam os recursos planejados. O planejamento das próximas fases está no [roadmap](docs/roadmap.md).
 
 ## Visão geral e navegação
 
@@ -8,6 +8,15 @@ Aplicativo de organização pessoal com visão geral personalizável, agenda int
 - Em **Personalizar painel**, escolha os módulos e os cartões, mude o tamanho e o destaque e reorganize cada região por arrastar ou pelos botões de mover. Use **Salvar painel** para aplicar, inclusive após restaurar o padrão. Use **Exibir cartões de módulos futuros** para alterná-los de uma vez, preservando as escolhas individuais. No celular, os indicadores de módulos futuros ficam acessíveis por **Ver módulos futuros**.
 - No desktop, recolha o menu lateral pelo botão inferior. No celular, use **Hoje**, **Estudos**, **Trabalho**, **Finanças** e **Mais**. A opção **Mais** lista todas as áreas.
 - Use **+ Novo** para cadastrar disciplinas, matérias, atividades, tempo, questões e simulados. Em **Configurações**, o nome de exibição é opcional e aparece na saudação.
+
+## MeuGuru
+
+- Em **Trabalho → MeuGuru**, selecione mês e ano para examinar a produção, a média por entrega e os gráficos. Prazos atuais e correções pendentes continuam visíveis ao consultar outro período.
+- Em **Minhas atividades** ou **+ Novo**, cadastre título, prazo local no formato DD/MM/AAAA HH:MM e valor líquido. Os detalhes opcionais incluem categorias, links, contas e checklist. Use **Categorias** para criar ou renomear categorias.
+- Pesquise pelo título ou código acima do Kanban, veja o total dos cartões por coluna e, se quiser, oculte as entregas anteriores ao dia atual. O histórico continua disponível. Arraste cartões entre as colunas ou use o seletor de status. Confirme a entrega efetiva ao finalizar. A previsão inicial usa sete dias corridos mantendo o horário local. Reabrir uma entrega retira seu valor do produzido e registra as datas anteriores no histórico.
+- Em **Contas de IA**, adicione ferramentas e associe vários e-mails a uma atividade. Expanda as contas por ferramenta e use **Copiar e-mail**. Contas inativas permanecem no histórico. Guarde senhas, chaves, tokens e cookies fora do aplicativo.
+- Em **Histórico**, consulte um mês ou ano por cadastro ou entrega e exporte CSV com os filtros ativos. Os arquivos CSV e JSON podem conter links, e-mails e valores. Guarde-os em local privado.
+- Correções ficam vinculadas à entrega, sem nova cobrança automática. Valores com data de liberação prevista atingida ainda dependem de confirmação na plataforma. Alertas de prazo são atualizados enquanto a página está aberta.
 
 ## Tecnologias
 
@@ -50,7 +59,9 @@ O [inventário do protótipo](docs/inventario.md) registra os fluxos usados como
 
 Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no celular, use **Exportar backup** para salvar um JSON da sessão. Para restaurar, use **Importar backup**, selecione o JSON e confirme a substituição. Exporte uma cópia dos dados atuais antes de importar outro arquivo.
 
-Os backups incluem as preferências do dashboard e do menu e o nome de exibição. A aplicação importa backups dos esquemas 1, 2 e 3. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 3 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
+**Carregar dados de exemplo** abre uma demonstração isolada na aba. Use **Remover exemplos e voltar aos meus dados** ou recarregue a página para voltar aos registros pessoais. Backups antigos que já misturaram exemplos e registros de estudo precisam de revisão individual antes de excluir itens.
+
+Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru. A aplicação importa backups dos esquemas 1, 2, 3 e 4. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 4 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 
 Se mudar de domínio, protocolo, porta, perfil ou dispositivo, os dados da outra origem não são acessíveis. Caso os dados só estejam no navegador anterior, mantenha o protótipo acessível e exporte o valor da chave `painel-estudos-v1` pelas ferramentas de armazenamento do próprio navegador. Salve esse valor como JSON em local privado e importe pela Minha Central. Dados disponíveis apenas na nuvem anterior precisam primeiro chegar ao navegador do protótipo.
 
