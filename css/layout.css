@@ -1,0 +1,15 @@
+.shell{max-width:1200px;margin:0 auto}
+.side{display:none}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.chip{font-size:.75rem;font-weight:600;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:3px 11px;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1rem;margin-bottom:26px}
+.logo{width:32px;height:32px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center}
+.side a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;color:var(--muted);text-decoration:none;font-weight:600;margin-bottom:2px}
+.side a:hover{background:var(--soft);color:var(--ink)}
+.side a.on{background:var(--ink);color:#fff}
+.side a .tag{margin-left:auto}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:6px max(12px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.tabbar a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;color:var(--muted);text-decoration:none;font-size:.68rem;font-weight:700;border-radius:12px;position:relative}
+.tabbar a.on{color:var(--uni)}
+.tabbar a .tag{position:absolute;top:0;right:20%;padding:0 6px;font-size:.62rem}
+.ic{flex:none}
