@@ -431,6 +431,32 @@ function mockChart(list){
   l.forEach((m,i)=>{const p=pct(m.correct,m.total),cx=L+i*bw+bw/2,w=Math.min(36,bw*.6);s+=`<rect x="${cx-w/2}" y="${y(p)}" width="${w}" height="${p/100*ph}" fill="#0B7F6B"><title>${esc(m.name)}: ${p}%</title></rect><text x="${cx}" y="${y(p)-4}" text-anchor="middle">${p}</text><text x="${cx}" y="${H-8}" text-anchor="middle">${fmt(m.date)}</text>`});
   return s+`</svg>`;
 }
+const performanceRange={};
+function academicPerformance(area){
+  const range=performanceRange[area]||30;
+  const from=addDays(today(),1-range);
+  const inRange=item=>item.date>=from&&item.date<=today();
+  const subjects=S.subjects.filter(item=>item.area===area&&(area==='con'||!S.academics.active||item.semesterId===S.academics.active));
+  const ids=new Set(subjects.map(item=>item.id));
+  const byArea=item=>item.area===area&&(!item.subj||ids.has(item.subj))&&inRange(item);
+  const sessions=S.sessions.filter(byArea),questions=S.questions.filter(byArea),q=acc(questions);
+  const reviews=subjects.flatMap(item=>item.topics.flatMap(topic=>topic.revs||[])).filter(inRange).length;
+  const scores=area==='con'?S.mocks.filter(inRange):[];
+  const history=subjects.map(s=>{
+    const minutes=sessions.filter(item=>item.subj===s.id).reduce((sum,item)=>sum+item.min,0);
+    const subjectsQuestions=acc(questions.filter(item=>item.subj===s.id));
+    return `<div class="item"><div><b>${esc(s.name)}</b><p class="muted small">${hm(minutes)} estudados · ${subjectsQuestions.c}/${subjectsQuestions.t} acertos</p>
+      <progress max="${Math.max(s.topics.length,1)}" value="${s.topics.filter(t=>t.studied).length}" aria-label="Conteúdos estudados"></progress></div></div>`;
+  }).join('');
+  return `<section class="card mg-section"><div class="row sb"><h2>${area==='uni'?'Desempenho universitário':'Desempenho do Concurso'}</h2>
+    <label>Período <select data-act="performance-range" data-a="${area}">${[7,30,90].map(n=>`<option value="${n}"${n===range?' selected':''}>Últimos ${n} dias</option>`).join('')}</select></label></div>
+    <div class="tiles"><div class="tile"><b>${hm(sessions.reduce((sum,item)=>sum+item.min,0))}</b><p>Tempo de estudo</p></div>
+      <div class="tile"><b>${q.c}/${q.t}</b><p>Acertos em questões</p></div><div class="tile"><b>${reviews}</b><p>Revisões realizadas</p></div></div>
+    <p class="small muted">Questões com amostra pequena servem apenas como referência.</p>${history||'<p class="muted">Nenhuma matéria neste recorte.</p>'}
+    ${scores.length>1?mockChart(scores):''}
+    <div class="row">${area==='uni'?'<a href="#notas">Notas e médias</a><a href="#frequencia">Frequência</a><a href="#provas">Próximas avaliações</a>':
+    '<a href="#edital">Progresso do edital</a><a href="#simulados">Simulados e taxas por banca</a>'}</div></section>`;
+}
 function vMock(){
   const ms=[...S.mocks].sort((a,b)=>b.date.localeCompare(a.date)),B=Object.create(null);
   const addB=(n,t,c)=>{if(!n)return;const k=n.toLowerCase(),b=B[k]=B[k]||{n,t:0,c:0};b.t+=t;b.c+=c};
@@ -749,6 +775,7 @@ const studyLinks = {
 };
 const routes = {
   ...Object.fromEntries(Object.keys(academicRoutes).map(id=>[id,()=>academics.view(id)])),
+  'desempenho-universidade':()=>academicPerformance('uni'), 'desempenho-concurso':()=>academicPerformance('con'),
   hoje: vHoje, universidade: () => vArea('uni', 'main'), concurso: () => vArea('con', 'main'),
   calendario: () => vCal({ calY,calM,calSel }), ganhos: financial.view, progresso: vProg, conquistas: vConq,
   extras: vExtras, guia: vGuia, ajustes: vSet, backup: backupView,
@@ -925,6 +952,7 @@ document.addEventListener('change',e=>{
     return;
   }
   if(el.dataset.act==='task-toggle'){const k=S.tasks.find(x=>x.id===el.dataset.id);if(k){k.done=el.checked;if(k.status)k.status=el.checked?'Concluída':'A fazer';k.doneAt=el.checked?today():null;persist();render()}return}
+  if(el.dataset.act==='performance-range'){performanceRange[el.dataset.a]=Number(el.value);render();return}
   if(el.dataset.act==='focus-area'){focusSel={area:el.value,subj:''};render();return}
   if(el.dataset.act==='focus-subj'){focusSel.subj=el.value;focusSel.topic='';render();return}
   if(el.dataset.act==='focus-topic'){focusSel.topic=el.value;return}

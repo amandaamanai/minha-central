@@ -8,12 +8,12 @@ export const groups = [
     ['uni-group', 'Universidade', 'grad', [
       ['universidade', 'Visão acadêmica', 'grad'], ['semestres','Semestres','cal'], ['horarios', 'Horários de aula', 'cal'],
       ['atividades-academicas', 'Atividades', 'file'], ['provas','Provas','file'], ['plano', 'Plano de estudos', 'cal'],
-      ['notas','Notas e médias','chart'], ['frequencia','Frequência','check'], ['historico-academico','Histórico acadêmico','book'], ['extras','Registros anteriores','chart'], ['erros-universidade', 'Caderno de erros', 'book']
+      ['notas','Notas e médias','chart'], ['frequencia','Frequência','check'], ['historico-academico','Histórico acadêmico','book'], ['desempenho-universidade','Desempenho','chart'], ['extras','Registros anteriores','chart'], ['erros-universidade', 'Caderno de erros', 'book']
     ]],
     ['con-group', 'Concurso', 'target', [
       ['concurso', 'Matérias', 'target'], ['concursos-editais','Concursos e editais','file'], ['edital', 'Edital verticalizado', 'file'],
       ['ciclo', 'Ciclo de estudos', 'repeat'], ['simulados', 'Questões e simulados', 'chart'],
-      ['erros-concurso', 'Caderno de erros', 'book']
+      ['erros-concurso', 'Caderno de erros', 'book'], ['desempenho-concurso','Desempenho','chart']
     ]],
     ['revisoes', 'Revisões', 'repeat'], ['progresso', 'Desempenho', 'chart'], ['foco', 'Cronômetro de foco', 'clock']
   ]],
