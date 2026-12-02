@@ -37,15 +37,18 @@ self.addEventListener('activate', event => {
     .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
+self.addEventListener('message', event => {
+  if(event.data==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
+});
+
 self.addEventListener('fetch', event => {
   const { request } = event;
   const url = new URL(request.url);
   url.hash = '';
   const key = url.href;
   if (request.method !== 'GET' || !assets.includes(key)) return;
-  event.respondWith(fetch(request, { cache: 'no-cache' }).then(response => {
-    if (!response.ok) return response;
-    return caches.open(cacheName).then(cache => cache.put(key, response.clone()))
-      .catch(() => {}).then(() => response);
-  }).catch(() => caches.open(cacheName).then(cache => cache.match(key))));
+  event.respondWith(caches.open(cacheName).then(async cache=>{
+    const cached=await cache.match(key);
+    return cached||fetch(request);
+  }));
 });

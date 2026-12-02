@@ -63,6 +63,8 @@ export function migrate(data) {
   }
   const defaults = emptyState();
   const settings = { ...defaults.settings, ...data.settings };
+  if(data.v<8&&data.settings.setup===undefined)settings.setup='closed';
+  if(!['off','on'].includes(settings.privacy)||!['open','closed'].includes(settings.setup))throw new Error('Preferências de interface inválidas.');
   for (const [key, initial] of Object.entries(defaults.settings)) {
     const check = key === 'conDate' ? optDate : typeof initial === 'number' ? pos : str;
     if (!check(settings[key])) throw new Error('Configuração inválida: ' + key + '.');

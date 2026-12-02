@@ -229,6 +229,7 @@ function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)
 function startPomo(area,sid,topic='',block=''){if(P)return;const m=S.settings.focus;P={mode:'focus',area,subj:sid,topic,block,start:Date.now(),end:Date.now()+m*60000,mins:m};if(!tickId)tickId=setInterval(tick,1000);render()}
 function tick(){
   if(!P&&!M){clearInterval(tickId);tickId=null;return}
+  if(S.settings.privacy==='on')hideMoney($app);
   if(M){const sc=Math.floor((Date.now()-M.start)/1000),tt=pad(Math.floor(sc/60))+':'+pad(sc%60);document.querySelectorAll('[data-mclock]').forEach(e=>e.textContent=tt)}
   if(!P||P.remaining!==undefined)return;
   if(Date.now()>=P.end){
@@ -604,6 +605,11 @@ function vGuia(){
   ${q('Revisão espaçada','Ao marcar <b>Estudei hoje</b>, o app agenda a primeira revisão. Em cada revisão você avalia como Esqueci, Difícil, Bom ou Fácil, e o próximo intervalo se ajusta. Com data de prova, as revisões terminam um dia antes.')}
   ${q('Concurso sem edital','Deixe a data em branco. O app usa só o espaçamento de revisões. O <b>Edital</b> pondera o progresso por pesos e o <b>Ciclo</b> divide o tempo entre as matérias.')}
   ${q('Notas, média e faltas','Em <b>Notas e frequência</b>, lance as avaliações com peso. O app calcula a média parcial e quanto falta tirar. Defina o limite de faltas para receber o aviso.')}
+  ${q('Agenda e planejamento','Cadastre intervalos em Disponibilidade semanal. Em Agenda, gere sugestões, revise os horários e aceite os blocos desejados.')}
+  ${q('MeuGuru e contas de IA','Organize atividades no Kanban e mantenha as contas agrupadas por ferramenta. Confirme liberações, saques e recebimentos em Ganhos e recebimentos.')}
+  ${q('Finanças','Configure saldos iniciais, cartões ou caixinhas com os valores que você informar. Concilie recebimentos confirmados com uma conta bancária.')}
+  ${q('Treinos e hábitos','Cadastre exercícios, organize os planos e registre o treino ao finalizar. A tabela semanal de hábitos aceita registros parciais.')}
+  ${q('Privacidade','Os dados do navegador e os backups locais não são criptografados pelo aplicativo. O modo visual oculta valores nas páginas. Os valores permanecem nos formulários, arquivos exportados e dados armazenados.')}
   ${q('Salvamento','Os dados ficam neste navegador. Em <b>Backup de dados</b>, você pode exportar e restaurar cópias.')}
   </div>`;
 }
@@ -732,7 +738,8 @@ const agendaAreas=new Set(['uni','con']);
 const excludedMissions=new Set();
 function vHoje() {
   const date = today(), reviews = dueList(), plans = planMap();
-  return dashboardView({
+  const firstUse=S.settings.setup==='open'&&!personalState&&!S.subjects.length&&!S.work.activities.length&&!S.personal.accounts.length&&!S.life.habits.length;
+  return (firstUse?'<section class="card row sb"><a href="#primeiro-uso">Configurar a Minha Central</a><button class="sm" data-act="setup-skip">Agora não</button></section>':'')+dashboardView({
     state: S, demoSession: Boolean(personalState), date, selected: dashboardDate, events: events(), reviews, plans,
     todayItems: () => todayItems(date, plans, reviews), renderItems: periodBlocks,
     focusCard, markBar, achievements: achievementViews.achData(), streak: streak(), expandedIndicators, agendaAreas, excludedMissions
@@ -872,6 +879,11 @@ const routes = {
   ...Object.fromEntries(Object.keys(routineRoutes).map(id=>[id,()=>routine.view(id)])),
   ...Object.fromEntries(Object.keys(academicRoutes).map(id=>[id,()=>academics.view(id)])),
   'desempenho-universidade':()=>academicPerformance('uni'), 'desempenho-concurso':()=>academicPerformance('con'),
+  'primeiro-uso':()=>`<section class="card mg-section"><h2>Configuração inicial</h2><p>Configure os módulos no seu ritmo.</p>
+    <div class="row">${[['ajustes','Nome e metas'],['semestres','Universidade, curso e semestre'],['universidade','Disciplinas'],['concurso','Matérias'],
+    ['minha-rotina','Disponibilidade semanal'],['financeiro','PicPay, cartão e orçamento'],['ganhos','Metas profissionais'],['treinos','Treinos'],['habitos','Hábitos']]
+      .map(([route,label])=>`<a class="btn sm" href="#${route}">${label}</a>`).join('')}</div>
+    <button class="sm" data-act="setup-skip">Concluir ou ignorar</button></section>`,
   hoje: vHoje, universidade: () => vArea('uni', 'main'), concurso: () => vArea('con', 'main'),
   calendario: () => vCal({ calY,calM,calSel }), ganhos: financial.view, progresso: vProg, conquistas: vConq,
   extras: vExtras, guia: vGuia, ajustes: vSet, backup: backupView,
@@ -896,6 +908,13 @@ function renderMenu() {
   toggle.setAttribute('aria-expanded', String(!S.sidebarCollapsed));
 }
 
+function hideMoney(root){
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+  while(walker.nextNode()){
+    const node=walker.currentNode;
+    node.data=node.data.replace(/[-−]?\s*R\$[\s ]*\d[\d.]*,\d{2}/gu,' ••••');
+  }
+}
 function render(){
   renderMenu();
   const title = allRoutes.find(([id]) => id === tab)?.[1] || 'Visão geral';
@@ -907,6 +926,7 @@ function render(){
   const study = studyRoutes[tab];
   const future = futurePages.get(tab);
   $app.innerHTML = (personalRoutes.includes(tab) ? personalFinance.view(tab) : workRoutes.includes(tab) ? professional.view(tab) : routes[tab]?.()) ?? (study ? vArea(...study) : future ? futureView(future, title) : navigationDirectory(tab));
+  if(S.settings.privacy==='on')hideMoney($app);
   if(M){const sc=Math.floor((Date.now()-M.start)/1000);$mini.innerHTML=`<div class="mini"><span>Simulado <b data-mclock>${pad(Math.floor(sc/60))}:${pad(sc%60)}</b></span><button data-act="mock-end">Finalizar</button></div>`}
   else if(P){
     const left=Math.max(0,Math.ceil((P.remaining??(P.end-Date.now()))/1000));
@@ -930,6 +950,10 @@ document.addEventListener('click',e=>{
   const T=()=>{for(const s of S.subjects){const t=s.topics.find(x=>x.id===id);if(t)return {t,s}}return null};
   document.querySelector('#quickMenu').open = false;
   switch(a){
+    case 'setup-skip':
+      try{commitProfessional({settings:{...S.settings,setup:'closed'}});location.hash='hoje';render();}
+      catch(error){dataError(error.message);}
+      break;
     case 'nav-collapse': S.sidebarCollapsed = !S.sidebarCollapsed; persist(); renderMenu(); break;
     case 'nav-group':
       openGroup = !S.sidebarCollapsed && openGroup === id ? '' : id;
@@ -1051,6 +1075,11 @@ document.addEventListener('change',e=>{
     return;
   }
   if(el.dataset.act==='task-toggle'){const k=S.tasks.find(x=>x.id===el.dataset.id);if(k){k.done=el.checked;if(k.status)k.status=el.checked?'Concluída':'A fazer';k.doneAt=el.checked?today():null;persist();render()}return}
+  if(el.hasAttribute('data-privacy')){
+    try{commitProfessional({settings:{...S.settings,privacy:el.checked?'on':'off'}});render();}
+    catch(error){dataError(error.message);}
+    return;
+  }
   if(el.hasAttribute('data-backup-reminder')){
     try{commitProfessional({backupPrefs:{...S.backupPrefs,reminder:el.value}});render();}
     catch(error){dataError(error.message);}
@@ -1080,7 +1109,21 @@ $bar.addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.getAttri
 render();
 setSync(loadMessage);
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(error => {
-    console.warn('Minha Central: instalação offline indisponível.', error.name);
-  });
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+    const reveal=()=>{
+      if(!registration.waiting||!navigator.serviceWorker.controller)return;
+      const action=document.querySelector('#app-update');
+      action.hidden=false;
+      action.onclick=()=>{
+        if(document.querySelector('dialog[open], .ov')){dataError('Conclua ou feche o formulário antes de atualizar.');return;}
+        navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+        registration.waiting?.postMessage('ACTIVATE_UPDATE');
+      };
+    };
+    reveal();
+    registration.addEventListener('updatefound',()=>{
+      const worker=registration.installing;
+      worker?.addEventListener('statechange',()=>{if(worker.state==='installed')reveal();});
+    });
+  }).catch(error=>console.warn('Minha Central: instalação offline indisponível.',error.name));
 }

@@ -32,7 +32,7 @@ export const groups = [
   ]],
   ['sistema', 'Sistema', 'sliders', [
     ['conquistas', 'Conquistas', 'trophy'], ['guia', 'Guia', 'book'],
-    ['ajustes', 'Configurações', 'sliders'], ['backup', 'Backup de dados', 'download']
+    ['ajustes', 'Configurações', 'sliders'], ['primeiro-uso','Configuração inicial','check'], ['backup', 'Backup de dados', 'download']
   ]]
 ];
 
