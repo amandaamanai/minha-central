@@ -16,7 +16,7 @@ const planned = {
   habits: ['Hábitos', 'check', 'Acompanhamento diário', 'habitos'],
   'future-health': ['Metas de hábitos e treinos', 'heart', 'Evolução da rotina', 'habitos']
 };
-const labels = { task: 'Atividade', lesson: 'Aula', session: 'Sessão de estudo', mock: 'Simulado', manual:'Compromisso', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais', 'personal-finance':'Finanças pessoais' };
+const labels = { task: 'Atividade', lesson: 'Aula', planned:'Bloco planejado',workout:'Treino',habit:'Hábito', session: 'Sessão de estudo', mock: 'Simulado', manual:'Compromisso', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais', 'personal-finance':'Finanças pessoais' };
 
 export function eventDetails(item) {
   return [labels[item.kind], item.s?.name, item.time, item.date && `Prazo ${fmt(item.date)}`].filter(Boolean).join(' · ');
@@ -126,7 +126,7 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     },
     upcoming: () => `${title('Próximas provas', 'cal')}${upcoming.length
       ? `<ul class="upcoming-list">${upcoming.map(event => `<li><time datetime="${event.date}">${fmt(event.date)}</time><span>${esc(event.title)}<small>${labels[event.kind]}</small></span></li>`).join('')}</ul>`
-      : '<p class="muted small">Nenhuma prova nos próximos 7 dias.</p>'}<a class="quiet-link" href="#calendario">Ver agenda integrada ${icon('chevron', 15)}</a>`,
+      : '<p class="muted small">Nenhuma prova nos próximos 7 dias.</p>'}<a class="quiet-link" href="#agenda">Ver agenda integrada ${icon('chevron', 15)}</a>`,
     reviews: () => `${title('Revisões pendentes', 'repeat')}<div class="dash-metric"><strong>${reviews.length}</strong><span>na fila de hoje</span></div><a class="quiet-link" href="#revisoes">Abrir revisões ${icon('chevron', 15)}</a>`,
     goals: () => `${title('Metas acadêmicas', 'target')}${['uni', 'con'].map(area => `<div class="goal-line theme-${area}"><div class="row sb"><b>${area === 'uni' ? 'Universidade' : 'Concurso'}</b><span>${reportAcademic[area].progress}%</span></div>${progress(reportAcademic[area].progress, 'Meta diária')}</div>`).join('')}`,
     weekly: () => `${title('Progresso semanal', 'chart')}<div class="dash-metric"><strong>${hm(minWeek)}</strong><span>nesta semana</span></div><p class="muted small">${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} de estudo</p><a class="quiet-link" href="#progresso">Ver desempenho ${icon('chevron', 15)}</a>`,

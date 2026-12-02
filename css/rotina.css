@@ -1,0 +1,34 @@
+.routine-week {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: .55rem;
+  padding-block: .85rem;
+}
+.routine-week > section {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: #f7fafd;
+  padding: .55rem;
+}
+.routine-event {
+  --event-color: #387085;
+  border-inline-start: 4px solid var(--event-color);
+  overflow-wrap: anywhere;
+  margin-block: .5rem;
+  padding: .5rem;
+  border-radius: .5rem;
+  background: #eaf4f9;
+}
+.routine-event[data-kind="work"],.routine-event[data-kind="correction"] {background:#eadff4}
+.routine-event[data-kind*="finance"] {background:#f9eacd}
+.routine-event[data-kind="workout"],.routine-event[data-kind="habit"] {background:#f6dbe1}
+.routine-month {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: .35rem;
+  margin-block: .7rem;
+}
+[data-rt][aria-pressed="true"] {background:#dbeef5;color:#224a61}
+@media(max-width: 1100px) { .routine-week {grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media(max-width: 600px) { .routine-week {grid-template-columns:minmax(0,1fr)} .routine-month button {padding-inline:.15rem} }

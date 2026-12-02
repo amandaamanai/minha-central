@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 
 export const groups = [
   ['principal', 'Principal', 'home', [
-    ['hoje', 'Visão geral', 'home'], ['calendario', 'Agenda integrada', 'cal']
+    ['hoje', 'Visão geral', 'home'], ['agenda', 'Agenda e planejamento','cal'], ['calendario', 'Calendário integrado', 'cal'], ['minha-rotina','Disponibilidade','clock']
   ]],
   ['estudos', 'Estudos', 'grad', [
     ['uni-group', 'Universidade', 'grad', [

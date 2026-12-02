@@ -1,3 +1,5 @@
+import {routineEvents} from './modules/rotina/model.js';
+import {createRoutine,routineRoutes} from './modules/rotina/view.js';
 import { academicAgenda, nextExam, migrateAcademics, classesBetween } from './modules/universidade/academic.js';
 import { academicRoutes, createAcademic } from './modules/universidade/pages.js';
 import { createPersonal, personalRoutes } from './modules/pessoal/controller.js';
@@ -116,6 +118,7 @@ function showState(next) {
   focusSel = { area: 'uni', subj: '' };
   P = null;
   M = null;
+  routine.reset();
   render();
 }
 function replaceState(next, confirmed = false) {
@@ -186,15 +189,21 @@ function acc(list){const t=list.reduce((s,q)=>s+q.total,0),c=list.reduce((s,q)=>
 /* ---------- modal ---------- */
 /* ---------- ações ---------- */
 function logSession(area,sid,min,date,topic=''){if(min>0){S.sessions.push({id:uid(),date:date||today(),area,subj:sid||'',min,topic});persist()}}
+function finishPlanned(id){
+  if(!id)return;
+  const next=structuredClone(S.routine);
+  const block=next.blocks.find(item=>item.id===id);
+  if(block){block.status='Concluído';commitProfessional({routine:next});}
+}
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.stop();a.close()},350)}catch(e){}}
-function startPomo(area,sid,topic=''){if(P)return;const m=S.settings.focus;P={mode:'focus',area,subj:sid,topic,start:Date.now(),end:Date.now()+m*60000,mins:m};if(!tickId)tickId=setInterval(tick,1000);render()}
+function startPomo(area,sid,topic='',block=''){if(P)return;const m=S.settings.focus;P={mode:'focus',area,subj:sid,topic,block,start:Date.now(),end:Date.now()+m*60000,mins:m};if(!tickId)tickId=setInterval(tick,1000);render()}
 function tick(){
   if(!P&&!M){clearInterval(tickId);tickId=null;return}
   if(M){const sc=Math.floor((Date.now()-M.start)/1000),tt=pad(Math.floor(sc/60))+':'+pad(sc%60);document.querySelectorAll('[data-mclock]').forEach(e=>e.textContent=tt)}
   if(!P||P.remaining!==undefined)return;
   if(Date.now()>=P.end){
     beep();
-    if(P.mode==='focus'){logSession(P.area,P.subj,P.mins,undefined,P.topic);const m=S.settings.brk;P={mode:'break',area:P.area,subj:P.subj,start:Date.now(),end:Date.now()+m*60000,mins:m}}
+    if(P.mode==='focus'){logSession(P.area,P.subj,P.mins,undefined,P.topic);finishPlanned(P.block);const m=S.settings.brk;P={mode:'break',area:P.area,subj:P.subj,start:Date.now(),end:Date.now()+m*60000,mins:m}}
     else P=null;
     render();return;
   }
@@ -729,10 +738,28 @@ function vSubject(s){
   return h + academics.subjectPanel(s);
 }
 const state = () => S;
+const eventsBetween=(from,to)=>[
+  ...academicEvents(S,nextReview),...academicAgenda(S,from,to),...workEvents(S.work),...financeAgenda(S.work,S.finance),
+  ...personalEvents(S.personal),...routineEvents(S.routine,from,to)
+].filter(item=>item.date>=from&&item.date<=to);
 const events = () => {
   const [from,to]=[dashboardDate,calSel,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);
-  return [...academicEvents(S, nextReview), ...academicAgenda(S,addDays(from,-35),addDays(to,35)), ...workEvents(S.work), ...financeAgenda(S.work,S.finance), ...personalEvents(S.personal)];
+  const finish=addDays(to,35);
+  return [...eventsBetween(addDays(from,-35),finish),
+    ...academicEvents(S,nextReview).filter(item=>item.date<addDays(from,-35)||item.date>finish)];
 };
+function routineCandidates(from,to){
+  const available=eventsBetween(addDays(from,-90),to);
+  const eligible=available.filter(item=>!item.done&&['task','work','correction','rev'].includes(item.kind));
+  return [...eligible.map(item=>({
+    id:item.kind+':'+item.id, title:item.title, area:item.area, subject:item.s?.id, topic:item.t?.id,
+    due:item.date,deadline:item.time,duration:Number(item.k?.estimate)||25,period:item.period,
+    priority:item.k?.priority==='Alta'||item.date<from?3:1,reason:item.kind==='rev'?'Revisão programada':'Prazo em '+fmt(item.date)
+  })),...S.subjects.flatMap(s=>s.topics.filter(t=>!t.studied).map(t=>({
+    id:'topic:'+t.id,title:t.name+' · '+s.name,area:s.area,subject:s.id,topic:t.id,due:topicExam(t,s),duration:t.estimate||25,
+    period:s.period,priority:t.weight||3,reason:'Conteúdo pendente'
+  })))];
+}
 function commitProfessional(patch) {
   const next = { ...S, ...patch };
   if (patch.finance) {
@@ -754,6 +781,10 @@ function commitProfessional(patch) {
   }
 }
 const academics=createAcademic({state,render,confirm:confirmBox,update:mutate=>{const next=structuredClone(S.academics);const subjects=structuredClone(S.subjects);const settings=structuredClone(S.settings);mutate({academics:next,subjects,settings});commitProfessional({academics:next,subjects,settings});render();}});
+const routine=createRoutine({state,render,events:eventsBetween,candidates:routineCandidates,
+  update:mutate=>{const next=structuredClone(S.routine);mutate(next);commitProfessional({routine:next});render();},
+  focus:block=>{if(P)return;startPomo(block.area,block.subject,block.topic,block.id);}
+});
 const professional = createWork({ state, route: () => tab, render, commit: work => commitProfessional({work}) });
 const personalFinance = createPersonal({state,render,commit:commitProfessional});
 const financial = createFinance({ state, render, commit: commitProfessional, refresh: professional.refreshDetails });
@@ -774,6 +805,7 @@ const studyLinks = {
   con: { main: 'concurso', edital: 'edital', ciclo: 'ciclo', mock: 'simulados', err: 'erros-concurso' }
 };
 const routes = {
+  ...Object.fromEntries(Object.keys(routineRoutes).map(id=>[id,()=>routine.view(id)])),
   ...Object.fromEntries(Object.keys(academicRoutes).map(id=>[id,()=>academics.view(id)])),
   'desempenho-universidade':()=>academicPerformance('uni'), 'desempenho-concurso':()=>academicPerformance('con'),
   hoje: vHoje, universidade: () => vArea('uni', 'main'), concurso: () => vArea('con', 'main'),
