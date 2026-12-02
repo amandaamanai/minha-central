@@ -1,3 +1,4 @@
+import { linkReceipt } from '../pessoal/model.js';
 import { esc, today, addDays, uid } from '../../core/utils.js';
 import { dateField, dialog, field, notify, readPeriod, select } from '../meuguru/forms.js';
 import { parseDateInput, stamp } from '../meuguru/dates.js';
@@ -24,8 +25,8 @@ export function createFinance({state,commit,render,refresh}) {
   const ui={tab:'overview',shortcut:'month',mode:'month',range:rangeOf(today()),calendar:{month:monthStart(today()),day:today(),span:0,kinds:[...agendaTypes]},goalDate:today(),filters:{}};
   const finance=()=>state().finance;
   function update(operation,message='Alteração registrada neste navegador.') {
-    const snapshot={finance:structuredClone(finance()),work:structuredClone(state().work)};
-    operation(snapshot.finance,snapshot.work);
+    const snapshot={finance:structuredClone(finance()),work:structuredClone(state().work),personal:structuredClone(state().personal)};
+    operation(snapshot.finance,snapshot.work,snapshot.personal);
     const saved=commit(snapshot);
     render();
     refresh();
@@ -106,13 +107,16 @@ export function createFinance({state,commit,render,refresh}) {
       ${select('Saque','withdrawal',pending.map(item=>[item.id,stamp(item.at)+' · '+money(amounts.get(item.id))+' pendente']),selected.id)}
       ${dayField('Data efetiva','received',today(),true)}${field('Horário (HH:MM, opcional)','hour','','text','placeholder="14:30"')}
       ${moneyField('Valor efetivamente recebido (R$)','cents',amounts.get(selected.id))}
-      ${field('Destino do recebimento','destination',selected.destination)}</div>
+      ${field('Destino do recebimento','destination',selected.destination)}
+      ${select('Conta bancária para conciliar','bankAccount',state().personal.accounts.filter(item=>!item.archived).map(item=>[item.id,item.name]),'','Conciliar mais tarde')}</div>
       <p class="small muted">Parciais mantêm o restante pendente. Informe o horário se precisar registrar a ordem dos eventos no mesmo dia. Diferenças acima do saldo exigem observações e ficam em conferência.</p>${comment('Observações ou divergência','notes')}`,
-      values=>update(f=>{
+      values=>update((f,_,personal)=>{
         const date=day(value(values,'received'));
         const hour=value(values,'hour').trim();
         const at=hour ? parseDateInput(stamp(date)+' '+hour) : date;
-        confirmReceipt(f,withdrawal(f,value(values,'withdrawal')),{operationId,at,cents:toCents(value(values,'cents')),destination:value(values,'destination'),notes:value(values,'notes')});
+        const record=confirmReceipt(f,withdrawal(f,value(values,'withdrawal')),{operationId,at,cents:toCents(value(values,'cents')),destination:value(values,'destination'),notes:value(values,'notes')});
+        const bank=value(values,'bankAccount');
+        if(bank)linkReceipt(personal,f,record.id,{account:bank});
       },'Recebimento confirmado.'),'Confirmar recebimento');
     form.querySelector('[name=withdrawal]').addEventListener('change',({target})=>{
       form.querySelector('[name=cents]').value=decimal(amounts.get(target.value));

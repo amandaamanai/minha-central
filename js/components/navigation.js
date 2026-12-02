@@ -24,7 +24,8 @@ export const groups = [
   ['financas', 'Finanças', 'wallet', [
     ['financeiro', 'Visão financeira', 'wallet'], ['transacoes', 'Receitas e despesas', 'repeat'],
     ['contas', 'Contas bancárias', 'grid'], ['cartoes', 'Cartões e faturas', 'file'],
-    ['metas-financeiras', 'Metas financeiras', 'target']
+    ['recorrencias', 'Contas recorrentes', 'cal'], ['dividas', 'Dívidas', 'file'],
+    ['metas-financeiras', 'Caixinhas e metas', 'target'], ['calendario-financeiro', 'Calendário financeiro', 'cal']
   ]],
   ['vida', 'Vida pessoal', 'heart', [
     ['treinos', 'Treinos', 'activity'], ['habitos', 'Hábitos e rotina', 'check']

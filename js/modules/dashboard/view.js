@@ -1,3 +1,5 @@
+import { overview as personalOverview } from '../pessoal/report.js';
+import { invoices } from '../pessoal/model.js';
 import { goalPeriod, sum } from '../ganhos/model.js';
 import { totals, ledger } from '../ganhos/report.js';
 import { report } from '../meuguru/report.js';
@@ -10,13 +12,11 @@ import { visibleCards } from './preferences.js';
 const longDate = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const planned = {
-  finance: ['Finanças pessoais', 'wallet', 'Saldos e próximas contas', 'financeiro'],
   training: ['Treinos', 'activity', 'Planejamento semanal', 'treinos'],
   habits: ['Hábitos', 'check', 'Acompanhamento diário', 'habitos'],
-  'future-finance': ['Metas financeiras', 'target', 'Renda e economia', 'metas-financeiras'],
   'future-health': ['Metas de hábitos e treinos', 'heart', 'Evolução da rotina', 'habitos']
 };
-const labels = { task: 'Atividade', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais' };
+const labels = { task: 'Atividade', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais', 'personal-finance':'Finanças pessoais' };
 
 export function eventDetails(item) {
   return [labels[item.kind], item.s?.name, item.time, item.date && `Prazo ${fmt(item.date)}`].filter(Boolean).join(' · ');
@@ -76,6 +76,9 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
   const goal = state.finance.goals.find(item=>item.month===date.slice(0,7)) || {monthly:state.work.preferences.goal};
   const nextReleases = ledger(state.work,state.finance).filter(item=>item.type==='forecast' && item.date>=date && item.date<=addDays(date,7));
   const financeCard = (label,value,note) => `${title(label,'wallet')}<div class="dash-metric"><strong>${money(value)}</strong></div><p class="small muted">${note}</p><a class="quiet-link" href="#ganhos">Ver ganhos</a>`;
+  const personal=personalOverview(state.personal,monthStart,monthEnd,date);
+  const personalCard=(label,value,path,description='')=>`${title(label,'wallet')}<div class="dash-metric"><strong>${money(value)}</strong></div>
+    ${description?`<p class="muted small">${description}</p>`:''}<a href="#${path}" class="quiet-link">Abrir finanças</a>`;
   const current = todayItems();
   const hours = new Date().getHours();
   const salutation = hours < 12 ? 'Bom dia' : hours < 18 ? 'Boa tarde' : 'Boa noite';
@@ -83,7 +86,7 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
   const mission = selectMission([...events.filter(event => event.kind === 'task' || event.area === 'work'), ...current.filter(item => item.kind !== 'task')], date);
   const upcoming = events.filter(event => !event.done && event.kind !== 'rev' && event.date > date && event.date <= addDays(date, 7))
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
-  const daily = events.filter(event => event.date === selected && (selected !== date || event.kind === 'exam' || event.kind === 'finance' || event.area === 'work' || (event.kind === 'task' && event.done && event.k.doneAt !== date)));
+  const daily = events.filter(event => event.date === selected && (selected !== date || event.kind === 'exam' || event.kind === 'finance' || event.kind === 'personal-finance' || event.area === 'work' || (event.kind === 'task' && event.done && event.k.doneAt !== date)));
   const extra = selected === date ? current : (plans[selected] || []).map(({ t, s }) => ({ id: t.id, kind: 'study', t, s, title: t.name, date: s.exam, period: s.period }));
   const agenda = [...daily, ...extra].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)));
   const minWeek = state.sessions.filter(session => session.date >= weekDates(date)[0] && session.date <= date).reduce((total, session) => total + session.min, 0);
@@ -97,6 +100,14 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     'work-receipt-goal': () => financeCard('Meta mensal de recebimentos',finance.received,goal?.receipt?'Meta de '+money(goal.receipt):'Meta desativada'),
     'work-next-release': () => financeCard('Próximas liberações',sum(nextReleases),'Previsões dos próximos sete dias'),
     'work-pending-withdrawals': () => financeCard('Saques pendentes',finance.pending,'Aguardando confirmação de recebimento'),
+    finance: () => personalCard('Finanças pessoais',personal.free,'financeiro','Saldo livre · '+money(personal.bills)+' em contas a pagar'),
+    'personal-balance': () => personalCard('Saldo disponível',personal.free,'contas'),
+    'personal-bills': () => personalCard('Contas a vencer',personal.bills,'calendario-financeiro'),
+    'personal-budget': () => personalCard('Orçamento mensal',personal.used,'financeiro',personal.budget?'Limite '+money(personal.budget.cents):'Limite ainda não definido'),
+    'personal-invoice': () => personalCard('Fatura atual',sum(invoices(state.personal).filter(item=>item.month===date.slice(0,7)),item=>item.pending),'cartoes'),
+    'future-finance': () => personalCard('Caixinhas',personal.reserved,'metas-financeiras'),
+    'personal-debts': () => personalCard('Dívidas',personal.debts,'dividas'),
+    'personal-projection': () => personalCard('Projeção de saldo',personal.project.amount,'financeiro','Estimativa para o fim do mês'),
     uni: () => academicCard('uni', reportAcademic.uni),
     con: () => academicCard('con', reportAcademic.con),
     mission: () => missionView(mission, date, markBar),
@@ -111,7 +122,7 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     focus: () => focusCard()
   };
   const region = key => visibleCards(state.dashboard, key).map(card => {
-    const theme = { uni: 'uni', con: 'con', mission: 'routine', agenda: 'routine', earnings: 'work', habits: 'training', 'future-finance': 'finance', 'future-health': 'training' }[card.id] || (card.id.startsWith('work-') ? 'work' : card.id);
+    const theme = { uni: 'uni', con: 'con', mission: 'routine', agenda: 'routine', earnings: 'work', habits: 'training', 'future-finance': 'finance', 'future-health': 'training' }[card.id] || (card.id.startsWith('work-') ? 'work' : card.id.startsWith('personal-')?'finance':card.id);
     const contents = renderers[card.id]?.() ?? futureCard(planned[card.id]);
     return `<section data-card="${card.id}" class="dash-card${planned[card.id] ? ' planned-card' : ''}${['reviews', 'weekly', 'achievements'].includes(card.id) ? ' compact-card' : ''} size-${card.size} theme-${theme}${card.highlight ? ' emphasized' : ''}${card.id === 'focus' ? ' dash-focus' : ' card'}">${contents}</section>`;
   }).join('');

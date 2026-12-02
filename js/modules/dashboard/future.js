@@ -1,10 +1,5 @@
 import { icon } from '../../components/icons.js';
 
-const finance = {
-  title: 'Finanças pessoais', color: 'finance', icon: 'wallet',
-  summary: 'Planeje suas contas e acompanhe o saldo ao longo do mês.',
-  items: ['Contas bancárias, saldos e transferências', 'Receitas, despesas e contas recorrentes', 'Cartões de crédito, faturas e compras parceladas', 'Metas de renda e economia e integração com recebimentos do MeuGuru']
-};
 const wellness = {
   title: 'Treinos e hábitos', color: 'training', icon: 'activity',
   summary: 'Monte uma rotina semanal e acompanhe sua evolução.',
@@ -16,7 +11,6 @@ const schedules = {
   items: ['Horários recorrentes por disciplina e semestre letivo', 'Integração com provas, atividades e planejamento na agenda']
 };
 export const futurePages = new Map([
-  ['financeiro', finance], ['transacoes', finance], ['contas', finance], ['cartoes', finance], ['metas-financeiras', finance],
   ['treinos', wellness], ['habitos', wellness], ['horarios', schedules]
 ]);
 

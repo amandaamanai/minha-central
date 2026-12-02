@@ -1,5 +1,5 @@
 const prefix = 'minha-central:' + self.registration.scope + ':';
-const cacheName = prefix + '7';
+const cacheName = prefix + '8';
 const assets = [
   './', './index.html', './manifest.webmanifest',
   './assets/icons/central.svg', './assets/icons/central-192.png', './assets/icons/central-512.png',
@@ -17,7 +17,9 @@ const assets = [
   './js/modules/meuguru/model.js', './js/modules/meuguru/report.js', './js/modules/meuguru/validation.js',
   './js/modules/meuguru/dates.js', './js/modules/meuguru/forms.js', './js/modules/meuguru/view.js', './js/modules/meuguru/controller.js',
   './js/modules/ganhos/model.js', './js/modules/ganhos/report.js', './js/modules/ganhos/validation.js',
-  './js/modules/ganhos/view.js', './js/modules/ganhos/controller.js'
+  './js/modules/ganhos/view.js', './js/modules/ganhos/controller.js',
+  './css/pessoal.css', './js/modules/pessoal/model.js', './js/modules/pessoal/report.js',
+  './js/modules/pessoal/validation.js', './js/modules/pessoal/view.js', './js/modules/pessoal/controller.js'
 ].map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', event => {
