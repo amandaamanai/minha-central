@@ -144,7 +144,7 @@ test('migra fase 03 sem confirmar liberação e salva o livro de forma atômica'
   const store=createStorage({getItem:key=>key===STORAGE_KEY?raw:null,setItem:(_,value)=>{if(fail)throw new Error('Falha');raw=value;}});
   const state=store.load();
   assert.equal(JSON.parse(raw).v,4);
-  assert.equal(state.v,6);
+  assert.equal(state.v,7);
   assert.equal(state.work.activities[0].release,released);
   assert.equal(state.finance.releases.length,0);
   assert.equal(state.settings.uniGoal,97);
