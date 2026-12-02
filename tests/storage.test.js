@@ -25,7 +25,7 @@ test('migra o protótipo, mantém a entrada original e prioriza a versão nova',
   const driver = backend([[LEGACY_KEY, original]]);
   const storage = createStorage(driver);
   const migrated = storage.load();
-  assert.equal(migrated.v, 5);
+  assert.equal(migrated.v, 8);
   assert.equal(migrated.settings.uniGoal, 75);
   assert.equal(migrated.settings.brk, 5);
   assert.deepEqual(migrated.subjects, legacy.subjects);

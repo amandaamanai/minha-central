@@ -2,18 +2,18 @@ import { icon } from './icons.js';
 
 export const groups = [
   ['principal', 'Principal', 'home', [
-    ['hoje', 'Visão geral', 'home'], ['calendario', 'Agenda integrada', 'cal']
+    ['hoje', 'Visão geral', 'home'], ['agenda', 'Agenda e planejamento','cal'], ['calendario', 'Calendário integrado', 'cal'], ['minha-rotina','Disponibilidade','clock']
   ]],
   ['estudos', 'Estudos', 'grad', [
     ['uni-group', 'Universidade', 'grad', [
-      ['universidade', 'Disciplinas', 'grad'], ['horarios', 'Horários de aula', 'cal'],
-      ['atividades-academicas', 'Atividades e provas', 'file'], ['plano', 'Plano de estudos', 'cal'],
-      ['extras', 'Notas e frequência', 'chart'], ['erros-universidade', 'Caderno de erros', 'book']
+      ['universidade', 'Visão acadêmica', 'grad'], ['semestres','Semestres','cal'], ['horarios', 'Horários de aula', 'cal'],
+      ['atividades-academicas', 'Atividades', 'file'], ['provas','Provas','file'], ['plano', 'Plano de estudos', 'cal'],
+      ['notas','Notas e médias','chart'], ['frequencia','Frequência','check'], ['historico-academico','Histórico acadêmico','book'], ['desempenho-universidade','Desempenho','chart'], ['extras','Registros anteriores','chart'], ['erros-universidade', 'Caderno de erros', 'book']
     ]],
     ['con-group', 'Concurso', 'target', [
-      ['concurso', 'Matérias', 'target'], ['edital', 'Edital verticalizado', 'file'],
+      ['concurso', 'Matérias', 'target'], ['concursos-editais','Concursos e editais','file'], ['edital', 'Edital verticalizado', 'file'],
       ['ciclo', 'Ciclo de estudos', 'repeat'], ['simulados', 'Questões e simulados', 'chart'],
-      ['erros-concurso', 'Caderno de erros', 'book']
+      ['erros-concurso', 'Caderno de erros', 'book'], ['desempenho-concurso','Desempenho','chart']
     ]],
     ['revisoes', 'Revisões', 'repeat'], ['progresso', 'Desempenho', 'chart'], ['foco', 'Cronômetro de foco', 'clock']
   ]],
@@ -24,14 +24,15 @@ export const groups = [
   ['financas', 'Finanças', 'wallet', [
     ['financeiro', 'Visão financeira', 'wallet'], ['transacoes', 'Receitas e despesas', 'repeat'],
     ['contas', 'Contas bancárias', 'grid'], ['cartoes', 'Cartões e faturas', 'file'],
-    ['metas-financeiras', 'Metas financeiras', 'target']
+    ['recorrencias', 'Contas recorrentes', 'cal'], ['dividas', 'Dívidas', 'file'],
+    ['metas-financeiras', 'Caixinhas e metas', 'target'], ['calendario-financeiro', 'Calendário financeiro', 'cal']
   ]],
   ['vida', 'Vida pessoal', 'heart', [
-    ['treinos', 'Treinos', 'activity'], ['habitos', 'Hábitos e rotina', 'check']
+    ['vida', 'Rotina pessoal','heart'], ['treinos', 'Treinos', 'activity'], ['habitos', 'Hábitos', 'check'], ['historico-treinos','Histórico de treinos','book']
   ]],
   ['sistema', 'Sistema', 'sliders', [
     ['conquistas', 'Conquistas', 'trophy'], ['guia', 'Guia', 'book'],
-    ['ajustes', 'Configurações', 'sliders'], ['backup', 'Backup de dados', 'download']
+    ['ajustes', 'Configurações', 'sliders'], ['primeiro-uso','Configuração inicial','check'], ['backup', 'Backup de dados', 'download']
   ]]
 ];
 

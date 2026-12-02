@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F6F7FB">
+  <meta name="application-version" content="1.0.0">
   <meta name="description" content="Minha Central reúne agenda, estudos e organização pessoal em um painel personalizável.">
   <meta name="application-name" content="Minha Central">
   <title>Minha Central</title>
@@ -17,6 +18,9 @@
   <link rel="stylesheet" href="./css/responsive.css">
   <link rel="stylesheet" href="./css/dashboard.css">
   <link rel="stylesheet" href="./css/meuguru.css">
+  <link rel="stylesheet" href="./css/pessoal.css">
+  <link rel="stylesheet" href="css/academico.css">
+  <link rel="stylesheet" href="css/rotina.css">
 </head>
 <body>
 <a class="skip-link" href="#app">Ir para o conteúdo</a>
@@ -37,6 +41,7 @@
         <h1 id="pageTitle">Visão geral</h1><time id="headerDate"></time>
       </div>
       <div class="topbar-actions">
+        <button type="button" class="sm" id="app-update" hidden>Atualizar aplicativo</button>
         <span class="chip" id="sync" role="status">Carregando…</span>
         <button type="button" class="toolbar-button" data-act="customize">
           <svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 7h8m4 0h6M3 17h4m4 0h10"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
@@ -48,6 +53,13 @@
         <details id="quickMenu" class="quick-menu"><summary class="pri toolbar-button">
           <svg class="ic" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo</summary>
           <div class="quick-actions">
+            <button type="button" data-pf="income">Receita</button>
+            <button type="button" data-pf="expense">Despesa</button>
+            <button type="button" data-pf="transfer">Transferência</button>
+            <button type="button" data-pf="purchase">Compra no cartão</button>
+            <button type="button" data-pf="rule">Conta recorrente</button>
+            <button type="button" data-pf="debt">Dívida</button>
+            <button type="button" data-pf="box">Caixinha</button>
             <button type="button" data-mg="new">Nova atividade MeuGuru</button>
             <button type="button" data-fin="confirm-batch">Confirmar liberações do MeuGuru</button>
             <button type="button" data-fin="receive-any">Confirmar recebimento do MeuGuru</button>

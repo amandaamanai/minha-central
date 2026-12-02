@@ -1,3 +1,4 @@
+import { academicAgenda, migrateAcademics } from '../js/modules/universidade/academic.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState } from '../js/core/state.js';
@@ -20,7 +21,7 @@ test('preserva preferências, nome e menu após gravação, recarga e backup', (
   Object.assign(card, { visible: false, size: 'wide', highlight: false });
   state.dashboard.modules.trabalho = false;
   writer.save(state);
-  assert.equal(JSON.parse(data.get(STORAGE_KEY)).v, 5);
+  assert.equal(JSON.parse(data.get(STORAGE_KEY)).v, 8);
   assert.deepEqual(createStorage(backend).load(), state);
   assert.deepEqual(importBackup(exportBackup(state)), state);
 });
@@ -35,7 +36,7 @@ test('ordena dentro da região e preserva os limites', () => {
 });
 
 test('filtra cartões e módulos sem remover suas preferências e restaura o padrão', () => {
-  const layout = defaultDashboard();
+  const layout = defaultDashboard('complete');
   layout.cards.find(card => card.id === 'uni').visible = false;
   layout.modules.trabalho = false;
   assert.deepEqual(visibleCards(layout, 'indicators').map(({ id }) => id), ['con', 'finance', 'training', 'habits']);
@@ -58,7 +59,7 @@ test('migra uma gravação da Fase 1 sem perder registros e sem escrever na prim
     setItem: () => assert.fail('A leitura não deve gravar')
   });
   const loaded = storage.load();
-  assert.equal(loaded.v, 5);
+  assert.equal(loaded.v, 8);
   assert.deepEqual(loaded.subjects, state.subjects);
   assert.deepEqual(loaded.sessions, state.sessions);
   assert.deepEqual(loaded.dashboard, defaultDashboard());
@@ -83,14 +84,15 @@ test('calcula indicadores acadêmicos com dados reais e usa o mesmo modelo de ev
   state.sessions.push(
     { area: 'uni', date: today, min: 30 }, { area: 'uni', date: '2026-11-30', min: 120 }, { area: 'con', date: today, min: 200 }
   );
-  const events = academicEvents(state, t => t.rev?.next);
+  state.academics=migrateAcademics(state.subjects);
+  const events = [...academicEvents(state, t => t.rev?.next),...academicAgenda(state,today,today)];
   const review = events.find(event => event.kind === 'rev');
   const task = events.find(event => event.kind === 'task');
   assert.equal(task.period, 'manha');
   assert.equal(task.time, undefined);
   const result = academicIndicators(state, events, [review], today);
-  assert.deepEqual(result.uni, { minutes: 30, goal: 120, progress: 25, tasks: 1, exams: 1, reviews: 0, topics: 0 });
-  assert.deepEqual(result.con, { minutes: 200, goal: 180, progress: 100, tasks: 0, exams: 0, reviews: 1, topics: 50 });
+  assert.deepEqual(result.uni, { subjects: 1, questions: 0, minutes: 30, goal: 120, progress: 25, tasks: 1, exams: 1, reviews: 0, topics: 0 });
+  assert.deepEqual(result.con, { subjects: 1, questions: 0, minutes: 200, goal: 180, progress: 100, tasks: 0, exams: 0, reviews: 1, topics: 50 });
 });
 
 test('prioriza atraso, prazo próximo, revisão e estudo e ignora itens concluídos', () => {
@@ -118,8 +120,8 @@ test('oculta os cartões de módulos futuros em todas as regiões e preserva esc
   const restored = importBackup(exportBackup(state));
   const { dashboard } = restored;
   assert.equal(dashboard.showFutureCards, false);
-  assert.deepEqual(visibleCards(dashboard, 'indicators').map(({ id }) => id), ['uni', 'con', 'earnings']);
-  assert.ok(!visibleCards(dashboard, 'side').some(card => card.id === savings.id));
+  assert.deepEqual(visibleCards(dashboard, 'indicators').map(({ id }) => id), ['uni', 'con']);
+  assert.ok(visibleCards(dashboard, 'side').some(card => card.id === savings.id));
   dashboard.showFutureCards = true;
   assert.ok(!visibleCards(dashboard, 'indicators').some(card => card.id === work.id));
   assert.ok(visibleCards(dashboard, 'side').some(card => card.id === savings.id));

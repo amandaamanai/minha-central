@@ -1,0 +1,52 @@
+.routine-week {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: .55rem;
+  padding-block: .85rem;
+}
+.routine-week > section {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  background: #f7fafd;
+  padding: .55rem;
+}
+.routine-event {
+  --event-color: #387085;
+  border-inline-start: 4px solid var(--event-color);
+  overflow-wrap: anywhere;
+  margin-block: .5rem;
+  padding: .5rem;
+  border-radius: .5rem;
+  background: #eaf4f9;
+}
+.routine-event[data-kind="work"],.routine-event[data-kind="correction"] {background:#eadff4}
+.routine-event[data-kind*="finance"] {background:#f9eacd}
+.routine-event[data-kind="workout"],.routine-event[data-kind="habit"] {background:#f6dbe1}
+.routine-month {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: .35rem;
+  margin-block: .7rem;
+}
+[data-rt][aria-pressed="true"] {background:#dbeef5;color:#224a61}
+@media(max-width: 1100px) { .routine-week {grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media(max-width: 600px) { .routine-week {grid-template-columns:minmax(0,1fr)} .routine-month button {padding-inline:.15rem} }
+.rt-timeline {
+  --hour-height: 4rem;
+  display: grid;
+  grid-template-columns: 3rem repeat(7,minmax(0,1fr));
+  gap: .25rem;
+  margin-block: 1rem;
+}
+.rt-timeline > b {padding:.25rem}
+.rt-lane,.rt-hours {height:calc(var(--hours) * var(--hour-height));position:relative}
+.rt-lane {background:repeating-linear-gradient(to bottom,#f7fafd 0,#f7fafd calc(var(--hour-height) - 1px),var(--line) calc(var(--hour-height) - 1px),var(--line) var(--hour-height))}
+.rt-hours span {display:block;height:var(--hour-height);font-size:.76rem}
+.rt-slot {position:absolute;top:calc(var(--offset) * var(--hour-height));height:calc(var(--span) * var(--hour-height));min-height:1rem;
+  inset-inline-start:calc(var(--column) * 100% / var(--columns));width:calc(100% / var(--columns));text-align:left;font-size:.7rem;
+  background:#dfedf8;padding:.2rem .3rem;overflow:hidden;overflow-wrap:anywhere;border-radius:.35rem}
+.rt-slot[data-kind="planned"] {background:#dcefe7}
+.rt-slot[data-kind="workout"],.rt-slot[data-kind="habit"] {background:#f6dbe1}
+.routine-event:focus {outline:2px solid #386075}
+@media(max-width:1000px){.rt-timeline{display:none}}

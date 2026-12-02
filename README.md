@@ -9,6 +9,16 @@ Aplicativo de organização pessoal com visão geral personalizável, agenda int
 - No desktop, recolha o menu lateral pelo botão inferior. No celular, use **Hoje**, **Estudos**, **Trabalho**, **Finanças** e **Mais**. A opção **Mais** lista todas as áreas.
 - Use **+ Novo** para cadastrar disciplinas, matérias, atividades, tempo, questões e simulados. Em **Configurações**, o nome de exibição é opcional e aparece na saudação.
 
+## Universidade e Concurso
+
+A Visão geral começa no **Painel acadêmico**, com Universidade, Concurso e Agenda integrada. A personalização oferece um painel completo, seleção individual de cartões e recuperação da configuração anterior quando houve migração. A semana permite selecionar o dia e alternar categorias da agenda.
+
+Em **Universidade**, cadastre e ative um semestre e vincule suas disciplinas. Disciplinas legadas ficam sem semestre até que você faça essa associação. Horários respeitam o período letivo e aceitam cancelamentos ou remarcações individuais. Avaliações podem compartilhar conteúdos. A tela de notas separa resultados registrados e simulações, e a frequência usa a unidade escolhida por disciplina.
+
+Em **Concurso**, matérias, conteúdos, questões, revisões e simulados funcionam em preparação contínua. Editais são opcionais. O ciclo pode ser proporcional ou adaptativo e mantém as sessões registradas.
+
+Confira o [guia acadêmico](docs/academico.md) para as regras de migração e cálculo.
+
 ## MeuGuru
 
 - Em **Trabalho → MeuGuru**, selecione mês e ano para examinar a produção, a média por entrega e os gráficos. Prazos atuais e correções pendentes continuam visíveis ao consultar outro período.
@@ -33,6 +43,25 @@ O calendário apresenta totais separados por tipo de evento e atalhos para as pr
 Os registros são manuais e locais. A Minha Central guarda o destino em texto opcional, sem conectar à plataforma ou a bancos. O histórico de saques e estornos permite reconciliar os valores. Cada recebimento tem um identificador estável para futura integração bancária. Proteja os CSVs e o backup JSON, que podem conter dados financeiros.
 
 As capturas da Fase 04 foram feitas com um relógio simulado em 06/01/2027 para verificar uma entrega de dezembro com liberação em janeiro. As telas publicadas usam a data e o horário do dispositivo.
+
+## Finanças pessoais
+
+O menu **Financeiro pessoal** reúne contas bancárias, receitas e despesas, cartões e faturas, recorrências, dívidas, caixinhas e um calendário. A configuração inicial é opcional. É possível começar com uma conta PicPay e cadastrar o saldo real informado pelo usuário. O orçamento geral, o cartão, a fatura em aberto e a recorrência do auxílio universitário são configuráveis separadamente.
+
+Em **Ganhos e recebimentos**, selecione uma conta ao confirmar um recebimento para conciliá-lo automaticamente. Recebimentos anteriores podem ser conciliados em **Contas bancárias**. A aplicação oferece relatórios CSV e inclui os dados pessoais no backup JSON. Os dados são locais e as operações bancárias são registradas manualmente.
+
+Consulte as [regras de finanças pessoais](docs/regras-financas-pessoais.md) para detalhes de conciliação, faturas e projeções.
+
+## Rotina, treinos e hábitos
+
+Em **Disponibilidade semanal**, cadastre horários para estudar, trabalhar, treinar e descansar. Em **Agenda e planejamento**, consulte dias e semanas, cadastre compromissos e gere sugestões. Revise e aceite apenas os blocos desejados. A área de vida pessoal reúne exercícios, planos, histórico de treinos e hábitos com registros manuais por dia.
+
+No primeiro uso, abra **Configuração inicial** e escolha quais módulos preencher. Em **Backup de dados**, exporte um JSON e guarde-o em lugar privado. A importação mostra um resumo e oferece exportação do estado atual antes da confirmação.
+
+- [Planejamento](docs/planejamento.md)
+- [Arquitetura e proteção de dados](docs/arquitetura.md)
+- [Testes e recuperação](docs/testes.md)
+- [Histórico de alterações](CHANGELOG.md)
 
 ## Tecnologias
 
@@ -77,7 +106,7 @@ Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no
 
 **Carregar dados de exemplo** abre uma demonstração isolada na aba. Use **Remover exemplos e voltar aos meus dados** ou recarregue a página para voltar aos registros pessoais. Backups antigos que já misturaram exemplos e registros de estudo precisam de revisão individual antes de excluir itens.
 
-Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros. A aplicação importa backups dos esquemas 1 a 5. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 5 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
+Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros, além das finanças pessoais. A aplicação importa backups dos esquemas 1 a 8. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 8 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 
 Se mudar de domínio, protocolo, porta, perfil ou dispositivo, os dados da outra origem não são acessíveis. Caso os dados só estejam no navegador anterior, mantenha o protótipo acessível e exporte o valor da chave `painel-estudos-v1` pelas ferramentas de armazenamento do próprio navegador. Salve esse valor como JSON em local privado e importe pela Minha Central. Dados disponíveis apenas na nuvem anterior precisam primeiro chegar ao navegador do protótipo.
 

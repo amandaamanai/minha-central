@@ -18,24 +18,31 @@ export const cards = [
   ['work-receipt-goal', 'Meta mensal de recebimentos', 'trabalho', 'side'],
   ['work-next-release', 'Próximas liberações', 'trabalho', 'side'],
   ['work-pending-withdrawals', 'Saques pendentes de confirmação', 'trabalho', 'side'],
-  ['future-finance', 'Metas financeiras', 'financas', 'side'],
-  ['future-health', 'Metas de hábitos e treinos', 'vida', 'side']
+  ['personal-balance', 'Saldo disponível', 'financas', 'side'],
+  ['personal-bills', 'Contas a vencer', 'financas', 'side'],
+  ['personal-budget', 'Orçamento mensal', 'financas', 'side'],
+  ['personal-invoice', 'Fatura atual', 'financas', 'side'],
+  ['personal-debts', 'Dívidas', 'financas', 'side'],
+  ['personal-projection', 'Projeção de saldo', 'financas', 'side'],
+  ['future-finance', 'Caixinhas', 'financas', 'side'],
+  ['future-health', 'Metas de hábitos e treinos', 'vida', 'side'],
+  ['overdue','Atividades acadêmicas atrasadas','estudos','side']
 ];
 
 export const modules = [
   ['principal', 'Organização'], ['estudos', 'Estudos'], ['trabalho', 'Trabalho'],
   ['financas', 'Finanças'], ['vida', 'Vida pessoal']
 ];
-const futureModules = new Set(['financas', 'vida']);
+const futureModules = new Set();
 export const sizes = [['small', 'Pequeno'], ['medium', 'Médio'], ['wide', 'Amplo']];
 const validSizes = new Set(sizes.map(([id]) => id));
 
-export function defaultDashboard() {
+export function defaultDashboard(mode = 'academic') {
   return {
     showFutureCards: true,
     modules: Object.fromEntries(modules.map(([id]) => [id, true])),
-    cards: cards.map(([id, , , region]) => ({
-      id, visible: !id.startsWith('future-') && !id.startsWith('work-'), size: region === 'indicators' ? 'small' : 'medium', highlight: id === 'uni' || id === 'con'
+    cards: cards.map(([id, , module, region]) => ({
+      id, visible: mode === 'complete' || ['principal','estudos'].includes(module) && id !== 'achievements', size: region === 'indicators' ? 'small' : 'medium', highlight: id === 'uni' || id === 'con'
     }))
   };
 }

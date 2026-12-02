@@ -11,11 +11,14 @@ export function importBackup(json) {
   } catch {
     throw new Error('O arquivo não contém JSON válido.');
   }
+  if(data&&typeof data==='object')delete data.backupInfo;
   return migrate(data);
 }
 
-export function exportBackup(state) {
-  return JSON.stringify(migrate(state), null, 2);
+export function exportBackup(state, createdAt) {
+  const next=migrate(state);
+  if(createdAt)next.backupInfo={createdAt};
+  return JSON.stringify(next, null, 2);
 }
 
 export function createStorage(backend) {
