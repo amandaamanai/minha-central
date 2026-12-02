@@ -30,7 +30,7 @@ const defaults=s=>({hours:0,frequency:75,minimum:s?.avgMin??7,unit:'Horas',justi
   credits:0,type:'',room:'',syllabus:'',bibliography:'',notes:''});
 
 export function createAcademic({state,update,render,confirm}){
-  let week=today(),weekMode='grid',hide=false,filter=null;
+  let week=today(),weekMode='grid',dayCount=7,hide=false,filter=null;
   const simulation={};
   const subjects=(area='uni')=>state().subjects.filter(item=>item.area===area);
   const focal=()=>filter??state().academics.active;
@@ -152,7 +152,12 @@ export function createAcademic({state,update,render,confirm}){
     const p=s.academic||defaults(s);
     const data=attendanceReport(list,p);
     const percent=value=>value===null?'—':format(value)+'%';
-    return section(esc(s.name),`<p>Unidade: ${esc(p.unit)} · Realizada ${format(data.held)} · Presenças ${format(data.present)} · Faltas ${format(data.missed)}
+    const facts=[['Frequência atual',percent(data.actual)],['Mínimo exigido',percent(p.frequency)],['Projeção',percent(data.projected)],
+      ['Faltas',format(data.missed)],['Faltas permitidas',p.hours?format(data.allowed):'—'],['Carga realizada',format(data.held)],
+      ['Carga restante',p.hours?format(data.remaining):'—'],['Aulas sem registro',data.unrecorded]];
+    return section(esc(s.name),`<div class="tiles">${facts.map(([label,value])=>`<div class="tile"><b>${value}</b><p class="small">${label}</p></div>`).join('')}</div>
+      <progress aria-label="Frequência atual" max="100" value="${data.actual??0}"></progress>
+      <p class="small">Unidade: ${esc(p.unit)} · Realizada ${format(data.held)} · Presenças ${format(data.present)} · Faltas ${format(data.missed)}
       · Aulas sem registro ${data.unrecorded}</p><p>Atual ${percent(data.actual)} · Projeção com presença integral ${percent(data.projected)}
       · Limite de faltas ${p.hours?format(data.limit):'—'} · Faltas permitidas ${p.hours?format(data.allowed):'—'} · Carga restante ${p.hours?format(data.remaining):'—'}</p>
       ${s.absences?'<p class="muted">Faltas legadas sem unidade: '+s.absences+' em <a href="#extras">Registros anteriores</a>.</p>':''}
@@ -161,8 +166,21 @@ export function createAcademic({state,update,render,confirm}){
       ${list.map(item=>row(dateLabel(item.date),esc(item.status)+' · '+format(item.duration)+' · '+esc(item.notes),btn('attendance-edit','Editar',item.id))).join('')||empty}`);
   }
   function timetable(){
-    const dates=weekDates(week), ids=new Set(selected().map(item=>item.id));
+    const dates=weekDates(week).slice(0,dayCount), ids=new Set(selected().map(item=>item.id));
     const events=classesBetween(state(),dates[0],dates.at(-1)).filter(item=>ids.has(item.s.id));
+    const visible=hide?dates.filter(date=>events.some(item=>item.date===date)):dates;
+    const first=events.length?Math.floor(Math.min(...events.map(item=>minutes(item.time)))/60)*60:480;
+    const last=events.length?Math.ceil(Math.max(...events.map(item=>minutes(item.finish)))/60)*60:540;
+    const hours=Array.from({length:(last-first)/60},(_,index)=>first+index*60);
+    const bad=event=>events.some(item=>item.id!==event.id&&item.date===event.date&&item.time<event.finish&&event.time<item.finish);
+    const clock=value=>String(Math.floor(value/60)).padStart(2,'0')+':00';
+    const timeline=`<div class="ac-timeline" style="--days:${Math.max(1,visible.length)};--hours:${hours.length}">
+      <div></div>${visible.map(date=>`<h3 class="${date===today()?'ac-current':''}">${weekdays[new Date(date+'T12:00').getDay()]} ${date.slice(8)}</h3>`).join('')}
+      <div class="ac-clock">${hours.map(hour=>`<span>${clock(hour)}</span>`).join('')}</div>
+      ${visible.map(date=>`<div class="ac-lane">${events.filter(item=>item.date===date).map(item=>`<div class="ac-slot" style="--subject:${esc(item.s.color)};--offset:${(minutes(item.time)-first)/60};--span:${(minutes(item.finish)-minutes(item.time))/60}">
+        <b>${esc(item.title)}</b><p class="small">${item.time}–${item.finish} · ${esc(item.detail)}</p>
+        ${bad(item)?'<p class="pf-warning">Conflito de horário</p>':''}${btn('exception','Alterar esta aula',item.lesson+'|'+item.scheduled)}
+      </div>`).join('')}</div>`).join('')}</div>`;
     const blocks=dates.map((date,index)=>{
       const items=events.filter(item=>item.date===date);
       if(hide&&!items.length)return '';
@@ -178,9 +196,9 @@ export function createAcademic({state,update,render,confirm}){
       return `<section class="card"><h3>${weekdays[(index+1)%7]}</h3><p>${dateLabel(date)} · ${hm(items.reduce((sum,item)=>sum+minutes(item.finish)-minutes(item.time),0))}</p>${cards||empty}</section>`;
     }).join('');
     return section('Grade semanal',`<div class="row">${semesterSelect()}${btn('week-prev','Anterior')}${btn('week-today','Hoje')}${btn('week-next','Próxima')}
-      ${btn('week-mode',weekMode==='grid'?'Ver lista':'Ver grade')}${btn('week-hide',hide?'Mostrar dias vazios':'Ocultar dias vazios')}
+      ${btn('week-mode',weekMode==='grid'?'Ver lista':'Ver grade')}${[5,6,7].map(count=>btn('week-count',count===5?'Seg–sex':count===6?'Seg–sáb':'Semana completa',count)).join('')}${btn('week-hide',hide?'Mostrar dias vazios':'Ocultar dias vazios')}
       ${btn('lesson-new','Novo horário')}${btn('suspension','Registrar suspensão')}</div><p>Total da semana ${hm(events.reduce((sum,item)=>sum+minutes(item.finish)-minutes(item.time),0))}</p>
-      <div class="ac-week ${weekMode==='grid'?'ac-grid':''}">${blocks}</div>
+      ${weekMode==='grid'?timeline:''}<div class="ac-week ${weekMode==='grid'?'ac-list-fallback':''}">${blocks}</div>
       <details><summary>Horários cadastrados</summary>${state().academics.lessons.map(item=>row(name(item.subject),weekdays[item.weekday]+' · '+item.start+'–'+item.end,btn('lesson-edit','Editar',item.id))).join('')||empty}</details>
       <details><summary>Alterações e suspensões</summary>${state().academics.exceptions.map(item=>row(dateLabel(item.date),esc(item.reason),btn('exception-remove','Restaurar aula',item.id))).join('')||empty}</details>`);
   }
@@ -245,7 +263,7 @@ export function createAcademic({state,update,render,confirm}){
         ()=>update(next=>{get(next.academics.semesters,id).closed=!item.closed;if(next.academics.active===id)next.academics.active='';}));},
       profile:()=>profile(s),'lesson-new':()=>lesson(),'lesson-edit':()=>lesson(get(a.lessons,id)),
       'week-prev':()=>{week=addDays(week,-7);render();},'week-next':()=>{week=addDays(week,7);render();},
-      'week-today':()=>{week=today();render();},'week-hide':()=>{hide=!hide;render();},'week-mode':()=>{weekMode=weekMode==='grid'?'list':'grid';render();},
+      'week-today':()=>{week=today();render();},'week-count':id=>{dayCount=Number(id);render();},'week-hide':()=>{hide=!hide;render();},'week-mode':()=>{weekMode=weekMode==='grid'?'list':'grid';render();},
       exception:()=>exception(id),suspension:()=>exception('',true),
       'exception-remove':()=>update(next=>{next.academics.exceptions=next.academics.exceptions.filter(item=>item.id!==id);}),
       'assessment-new':()=>assessment(null,id),'assessment-edit':()=>assessment(get(a.assessments,id)),

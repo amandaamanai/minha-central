@@ -18,3 +18,20 @@
 @media (max-width: 580px) {
   .dash-indicators:has(> :nth-child(2):last-child) { grid-template-columns: minmax(0,1fr); }
 }
+.ac-timeline {
+  display:grid;
+  grid-template-columns:3rem repeat(var(--days),minmax(0,1fr));
+  gap:.3rem;
+  margin-block:1rem;
+  --hour-height:6.5rem;
+}
+.ac-timeline h3 {font-size:.78rem;overflow-wrap:anywhere;padding:.35rem}
+.ac-current {background:#dbeaf4;border-radius:.45rem}
+.ac-clock,.ac-lane {height:calc(var(--hours) * var(--hour-height));position:relative}
+.ac-clock span {height:var(--hour-height);display:block;font-size:.8rem}
+.ac-lane {background:repeating-linear-gradient(to bottom,#f8faff 0,#f8faff calc(var(--hour-height) - 1px),var(--line) calc(var(--hour-height) - 1px),var(--line) var(--hour-height))}
+.ac-slot {position:absolute;top:calc(var(--offset) * var(--hour-height));min-height:2rem;height:calc(var(--span) * var(--hour-height));inset-inline:0;
+  border-inline-start:4px solid var(--subject);border-radius:.45rem;background:#edf1fc;padding:.25rem .35rem;overflow:auto;font-size:.8rem}
+.ac-slot:focus-within,.ac-slot:hover {z-index:1}
+.ac-list-fallback {display:none}
+@media(max-width:1000px){.ac-timeline {display:none}.ac-list-fallback {display:grid}}
