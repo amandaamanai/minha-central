@@ -815,7 +815,7 @@ function vSubject(s){
 const state = () => S;
 const eventsBetween=(from,to)=>[
   ...academicEvents(S,nextReview),...academicAgenda(S,from,to),...workEvents(S.work),...financeAgenda(S.work,S.finance),
-  ...personalEvents(S.personal),...routineEvents(S.routine,from,to),...lifeEvents(S.life,from,to)
+  ...personalEvents(S.personal,today(),to,from),...routineEvents(S.routine,from,to),...lifeEvents(S.life,from,to)
 ].filter(item=>item.date>=from&&item.date<=to);
 const events = () => {
   const [from,to]=[dashboardDate,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);

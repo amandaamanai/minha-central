@@ -7,3 +7,5 @@
 - A frequência usa uma unidade por disciplina. Aulas não registradas e canceladas ficam fora do cálculo. A projeção assume presença integral na carga restante. O tratamento de justificativas é configurável.
 - O plano de estudos usa a próxima avaliação relevante por conteúdo e sinaliza os itens que excedem a capacidade disponível. Sessões planejadas não contam como estudo realizado.
 - O ciclo adaptativo usa pesos, revisões pendentes, conteúdos restantes e acertos quando há pelo menos 20 questões registradas na matéria. O histórico acadêmico é um registro pessoal e pode ser exportado em CSV.
+
+- No edital verticalizado, use uma linha sem recuo para tópicos e linhas indentadas para seus subtópicos. Quando um tópico tem filhos, apenas os filhos entram no progresso. A consolidação exige três revisões e pelo menos 80% em uma amostra de 20 questões do conteúdo.

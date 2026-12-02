@@ -19,3 +19,7 @@
 - Ocorrências previstas têm identidade estável e só afetam o saldo quando registradas como realizadas. Alterações de recorrências se aplicam às ocorrências futuras e preservam os lançamentos já registrados.
 - A projeção parte do saldo livre, considera as obrigações previstas, inclui somente receitas futuras confirmadas e alerta em caso de saldo insuficiente. Valores do MeuGuru aguardando liberação ou saque aparecem separadamente.
 - Os dados ficam no armazenamento local do navegador. Exporte o backup JSON antes de trocar de perfil ou limpar os dados do site. O modo de demonstração mantém os exemplos separados dos registros pessoais.
+
+## Integração com a agenda e privacidade visual
+
+A agenda apresenta as movimentações conforme os filtros. Os valores são informativos, sem alterar saldos ou criar lançamentos. Indicadores negativos usam destaque vermelho. Em Configurações, a opção de privacidade visual mascara valores monetários nas páginas. Os formulários e os arquivos exportados continuam mostrando os valores para permitir edição e recuperação.

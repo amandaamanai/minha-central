@@ -22,7 +22,7 @@ const lookup=(items,id)=>items.find(item=>item.id===id)?.name||'—';
 const details=(label,body)=>`<details><summary>${label}</summary><div class="mg-section">${body}</div></details>`;
 const latest=items=>items.slice().sort((a,b)=>(b.paid||b.date).localeCompare(a.paid||a.date));
 const actions=buttons=>`<div class="row">${buttons}</div>`;
-const metrics=items=>`<div class="pf-metrics">${items.map(([name,value,tone])=>`<div class="tile ${tone||''}"><span>${name}</span><strong>${money(value)}</strong></div>`).join('')}</div>`;
+const metrics=items=>`<div class="pf-metrics">${items.map(([name,value,tone])=>`<div class="tile ${value<0?'pf-red':tone||''}"><span>${name}</span><strong>${money(value)}</strong></div>`).join('')}</div>`;
 function chart(label,rows){
   const max=Math.max(1,...rows.map(([,value])=>Math.abs(value)));
   return card(label,rows.length?`<div class="pf-chart">${rows.map(([key,value])=>`<div><span>${esc(key)}</span><strong>${money(value)}</strong>${meter(Math.abs(value),max)}</div>`).join('')}</div>`:empty('Sem dados no período.'));
