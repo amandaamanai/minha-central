@@ -6,7 +6,7 @@ import { field,select } from '../meuguru/forms.js';
 import { dayField } from '../ganhos/view.js';
 import { totals as professionalTotals } from '../ganhos/report.js';
 import { confirmedReceiptEntries,sum } from '../ganhos/model.js';
-import { balance,boxBalance,daysUntil,debtPosition,endMonth,frequencies,invoices,methods,occurrences } from './model.js';
+import { balance,boxBalance,daysUntil,debtPosition,debtSchedule,endMonth,frequencies,invoices,methods,occurrences } from './model.js';
 import { calendarRows,overview,projection,searchEntries,stateLabel } from './report.js';
 
 export const routes={financeiro:'Visão financeira',transacoes:'Receitas e despesas',contas:'Contas bancárias',cartoes:'Cartões e faturas',recorrencias:'Contas recorrentes',dividas:'Dívidas','metas-financeiras':'Caixinhas e metas','calendario-financeiro':'Calendário financeiro'};
@@ -61,7 +61,7 @@ function overviewPage(state,ui){
     ${card('Projeção conservadora',table(['Horizonte','Saldo livre projetado','Alerta'],forecasts.map(([label,end])=>{
       const result=projection(p,end,date);return row(label,money(result.amount),result.warning?'Saldo insuficiente em '+stamp(result.warning):'—');
     }))+'<p class="small muted">A estimativa considera receitas futuras confirmadas.</p>')}
-    ${card('Valores profissionais do MeuGuru',metrics([['Aguardando liberação',professional.waiting+professional.reached,'pf-yellow'],['Disponível para saque',professional.available,'pf-green'],['Saque solicitado',professional.pending,'pf-purple']])+'<p class="small muted">Acompanhe a conciliação em <a href="#ganhos">Ganhos e recebimentos</a>. Esses valores ficam fora da projeção pessoal.</p>')}
+    ${card('Valores profissionais do MeuGuru',metrics([['Produção prevista',professional.forecast,'pf-purple'],['Aguardando liberação',professional.waiting+professional.reached,'pf-yellow'],['Disponível para saque',professional.available,'pf-green'],['Saque solicitado',professional.pending,'pf-purple']])+'<p class="small muted">Acompanhe a conciliação em <a href="#ganhos">Ganhos e recebimentos</a>. Esses valores ficam fora da projeção pessoal.</p>')}
     ${chart('Receitas e despesas por mês',series.flatMap(([key,item])=>[[monthLabel(key)+' · Receitas',item.income],[monthLabel(key)+' · Despesas',item.spending]]))}
     ${chart('Despesas por categoria',data.spendingByCategory)}
     ${chart('Evolução do saldo',months.map(key=>[monthLabel(key),sum(p.accounts,item=>balance(p,item.id,key===month?date:endMonth(key)))]))}
@@ -130,10 +130,12 @@ function recurring(p,ui){
 function debtsPage(p){
   return card('Dívidas e empréstimos',button('debt','Nova dívida','','pri')+(p.debts.length?`<div class="mg-charts">${p.debts.map(item=>{
     const data=debtPosition(p,item);
+    const next=debtSchedule(p,item,'9999-12-31')[0];
     return `<article class="card mg-section"><h4>${esc(item.name)} · ${esc(item.creditor)}</h4>
+    <p>${tag(item.archived?'Arquivada':data.pending?'Em aberto':'Quitada')}</p>
     <p>Original ${money(item.original)} · Principal pago ${money(data.paid)} · Saldo ${money(data.pending)}</p>
     ${meter(data.paid,Math.max(1,item.opening))}
-    <p class="small">Contratada em ${stamp(item.date)} · Vencimento base ${stamp(item.due)} · ${data.installments} parcela(s) estimada(s) · ${esc(item.interest||'Juros a informar')}</p>
+    <p class="small">Contratada em ${stamp(item.date)} · ${next?'Próximo vencimento '+stamp(next.due)+' · ':''}${data.installments} parcela(s) restante(s) · ${esc(item.interest||'Juros a informar')}</p>
     <p class="small">${esc(item.notes)}</p>${actions(button('edit-debt','Editar',item.id)+button('archive-debt',item.archived?'Reativar':'Arquivar',item.id)+
       (data.pending>0?button('pay-debt','Registrar pagamento',item.id):''))}
     ${details('Histórico',table(['Data','Principal','Encargos','Total'],data.rows.map(entry=>row(stamp(entry.paid),money(entry.principal),money(entry.cents-entry.principal),money(entry.cents)))))}</article>`;
