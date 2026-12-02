@@ -1,7 +1,7 @@
 import { icon } from '../../components/icons.js';
 import { cards, modules, sizes, defaultDashboard, moveCard, shiftCard } from './preferences.js';
 
-export function openCustomizer(initial, apply) {
+export function openCustomizer(initial, apply, previous) {
   let draft = structuredClone(initial);
   let dragged = '';
   const definitions = new Map(cards.map(card => [card[0], card]));
@@ -11,7 +11,7 @@ export function openCustomizer(initial, apply) {
   dialog.innerHTML = `<form method="dialog">
     <div class="customize-header"><div><h2 id="customize-title">Personalizar painel</h2><p class="muted small">Escolha os módulos e reorganize os cartões em cada região.</p></div><button value="cancel" aria-label="Fechar personalização">Fechar</button></div>
     <div class="customize-body"></div>
-    <div class="customize-footer"><button type="button" data-restore>Restaurar padrão</button><output class="sr-only" aria-live="polite"></output><button class="pri" value="save">Salvar painel</button></div>
+    <div class="customize-footer"><button type="button" data-preset="academic">Painel acadêmico</button><button type="button" data-preset="complete">Painel completo</button>${previous?'<button type="button" data-preset="previous">Restaurar disposição anterior</button>':''}<output class="sr-only" aria-live="polite"></output><button class="pri" value="save">Salvar painel</button></div>
   </form>`;
   const body = dialog.querySelector('.customize-body');
   const announce = message => { dialog.querySelector('output').textContent = message; };
@@ -45,7 +45,8 @@ export function openCustomizer(initial, apply) {
     }
   });
   dialog.addEventListener('click', ({ target }) => {
-    if (target.closest('[data-restore]')) { draft = defaultDashboard(); render(); announce('Configuração padrão restaurada.'); }
+    const preset = target.closest('[data-preset]')?.dataset.preset;
+    if (preset) { draft = preset === 'previous' ? structuredClone(previous) : defaultDashboard(preset); render(); announce('Configuração padrão restaurada.'); }
     const move = target.closest('[data-shift]');
     if (!move) return;
     const id = move.closest('[data-card-id]').dataset.cardId;

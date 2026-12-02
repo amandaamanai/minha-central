@@ -512,12 +512,14 @@ function periodBlocks(items) {
   }).join('');
 }
 
+const agendaAreas=new Set(['uni','con']);
+const excludedMissions=new Set();
 function vHoje() {
   const date = today(), reviews = dueList(), plans = planMap();
   return dashboardView({
     state: S, demoSession: Boolean(personalState), date, selected: dashboardDate, events: events(), reviews, plans,
     todayItems: () => todayItems(date, plans, reviews), renderItems: periodBlocks,
-    focusCard, markBar, achievements: achievementViews.achData(), streak: streak(), expandedIndicators
+    focusCard, markBar, achievements: achievementViews.achData(), streak: streak(), expandedIndicators, agendaAreas, excludedMissions
   });
 }
 function subjectCard(s){
@@ -689,8 +691,13 @@ document.addEventListener('click',e=>{
       render();
       $app.querySelector('[data-act="toggle-planned"]')?.focus();
       break;
+    case 'agenda-filter':
+      if(id==='all') {agendaAreas.clear();for(const area of ['uni','con','work','finance','life'])agendaAreas.add(area);}
+      else if(!agendaAreas.delete(id))agendaAreas.add(id);
+      render();break;
+    case 'mission-skip':excludedMissions.add(id);render();break;
     case 'customize':
-      openCustomizer(S.dashboard, dashboard => { S.dashboard = dashboard; persist(); render(); });
+      openCustomizer(S.dashboard, dashboard => { S.dashboard = dashboard; persist(); render(); }, S.previousDashboard);
       break;
     case 'quick-study':
       modal(id === 'log-time' ? 'Registrar tempo' : 'Registrar questões', [

@@ -41,6 +41,8 @@ export function academicIndicators(state, events, reviews, date) {
     const goal = area === 'uni' ? state.settings.uniGoal : state.settings.conGoal;
     const topics = state.subjects.filter(subject => subject.area === area).flatMap(subject => subject.topics);
     return {
+      subjects: state.subjects.filter(item=>item.area===area && (area!=='uni'||!state.academics?.active||item.semesterId===state.academics.active)).length,
+      questions: state.questions.filter(item=>item.area===area).reduce((sum,item)=>sum+item.total,0),
       minutes, goal, progress: Math.min(100, pct(minutes, goal)),
       tasks: events.filter(event => event.kind === 'task' && event.area === area && !event.done).length,
       exams: events.filter(event => event.kind === 'exam' && event.area === area && event.date >= date).length,

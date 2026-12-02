@@ -36,12 +36,12 @@ const futureModules = new Set(['vida']);
 export const sizes = [['small', 'Pequeno'], ['medium', 'Médio'], ['wide', 'Amplo']];
 const validSizes = new Set(sizes.map(([id]) => id));
 
-export function defaultDashboard() {
+export function defaultDashboard(mode = 'academic') {
   return {
     showFutureCards: true,
     modules: Object.fromEntries(modules.map(([id]) => [id, true])),
-    cards: cards.map(([id, , , region]) => ({
-      id, visible: !id.startsWith('future-') && !id.startsWith('work-') && !id.startsWith('personal-'), size: region === 'indicators' ? 'small' : 'medium', highlight: id === 'uni' || id === 'con'
+    cards: cards.map(([id, , module, region]) => ({
+      id, visible: mode === 'complete' || ['principal','estudos'].includes(module) && id !== 'achievements', size: region === 'indicators' ? 'small' : 'medium', highlight: id === 'uni' || id === 'con'
     }))
   };
 }

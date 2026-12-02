@@ -16,7 +16,7 @@ const planned = {
   habits: ['Hábitos', 'check', 'Acompanhamento diário', 'habitos'],
   'future-health': ['Metas de hábitos e treinos', 'heart', 'Evolução da rotina', 'habitos']
 };
-const labels = { task: 'Atividade', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais', 'personal-finance':'Finanças pessoais' };
+const labels = { task: 'Atividade', lesson: 'Aula', session: 'Sessão de estudo', mock: 'Simulado', manual:'Compromisso', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais', 'personal-finance':'Finanças pessoais' };
 
 export function eventDetails(item) {
   return [labels[item.kind], item.s?.name, item.time, item.date && `Prazo ${fmt(item.date)}`].filter(Boolean).join(' · ');
@@ -32,8 +32,8 @@ function academicCard(area, record) {
     <div class="dash-metric"><strong>${hm(record.minutes)}</strong><span>de ${hm(record.goal)} hoje</span></div>
     ${progress(record.progress, 'Meta diária de ' + label)}
     <div class="dash-counts">${uni
-      ? `<span><b>${record.tasks}</b> atividades pendentes</span><span><b>${record.exams}</b> próximas provas</span>`
-      : `<span><b>${record.reviews}</b> revisões pendentes</span><span><b>${record.topics}%</b> dos conteúdos</span>`}</div>`;
+      ? `<span><b>${record.subjects}</b> disciplinas</span><span><b>${record.reviews}</b> revisões</span><span><b>${record.tasks}</b> atividades pendentes</span><span><b>${record.exams}</b> próximas provas</span>`
+      : `<span><b>${record.subjects}</b> matérias</span><span><b>${record.questions}</b> questões</span><span><b>${record.reviews}</b> revisões pendentes</span><span><b>${record.topics}%</b> dos conteúdos</span>`}</div><a href="#${uni?'universidade':'concurso'}" class="quiet-link">Abrir ${label}</a>`;
 }
 
 function futureCard([label, glyph, subtitle, route]) {
@@ -65,10 +65,11 @@ function missionView(item, date, markBar) {
     <h3 class="mission-name">${esc(item.title)}</h3><p class="muted small">${esc(eventDetails(item))}</p>
     ${markBar(item.k?.mark || item.t?.mark, item.s?.color)}
     <div class="row mission-actions">${work ? `<button class="pri sm" data-mg="details" data-id="${item.activityId}">Abrir atividade</button>` : `<button class="pri sm" data-act="${action}" data-id="${item.id}">${actionLabel}</button>`}
+    <button class="sm" data-act="mission-skip" data-id="${item.id}">Outra missão</button><button class="sm" data-act="mission-skip" data-id="${item.id}">Adiar nesta sessão</button>
     ${item.kind !== 'cycle' && !work ? `<button class="sm ghost" data-act="mark" data-id="${item.id}">Onde parei</button>` : ''}</div>`;
 }
 
-export function dashboardView({ state, demoSession, date, selected, events, reviews, todayItems, plans, focusCard, renderItems, markBar, achievements, streak, expandedIndicators }) {
+export function dashboardView({ state, demoSession, date, selected, events, reviews, todayItems, plans, focusCard, renderItems, markBar, achievements, streak, expandedIndicators, agendaAreas, excludedMissions }) {
   const professional = report(state.work, date.slice(0,7));
   const reportAcademic = academicIndicators(state, events, reviews, date);
   const [monthStart,monthEnd] = goalPeriod('monthly',date);
@@ -83,12 +84,19 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
   const hours = new Date().getHours();
   const salutation = hours < 12 ? 'Bom dia' : hours < 18 ? 'Boa tarde' : 'Boa noite';
   const name = state.settings.displayName.trim();
-  const mission = selectMission([...events.filter(event => event.kind === 'task' || event.area === 'work'), ...current.filter(item => item.kind !== 'task')], date);
-  const upcoming = events.filter(event => !event.done && event.kind !== 'rev' && event.date > date && event.date <= addDays(date, 7))
+  const academic = item => ['uni','con'].includes(item.area || item.s?.area);
+  const category = item => academic(item) ? item.area || item.s.area : item.area === 'work' ? 'work' :
+    ['finance','personal-finance'].includes(item.kind) ? 'finance' : item.area === 'con' || item.kind === 'cycle' ? 'con' : 'life';
+  const mission = selectMission([...events.filter(event => event.kind === 'task'), ...current.filter(item => item.kind !== 'task')]
+    .filter(item => (academic(item) || item.kind==='cycle') && !excludedMissions.has(item.id)), date);
+  const upcoming = events.filter(event => !event.done && event.kind === 'exam' && academic(event) && event.date > date && event.date <= addDays(date, 7))
     .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
-  const daily = events.filter(event => event.date === selected && (selected !== date || event.kind === 'exam' || event.kind === 'finance' || event.kind === 'personal-finance' || event.area === 'work' || (event.kind === 'task' && event.done && event.k.doneAt !== date)));
+  const daily = events.filter(event => event.date === selected && (selected !== date || !['rev','task'].includes(event.kind) || (event.kind === 'task' && event.done && event.k.doneAt !== date)));
   const extra = selected === date ? current : (plans[selected] || []).map(({ t, s }) => ({ id: t.id, kind: 'study', t, s, title: t.name, date: s.exam, period: s.period }));
-  const agenda = [...daily, ...extra].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)));
+  const agenda = [...new Map([...daily, ...extra].map(item=>[item.kind+':'+item.id,item])).values()]
+    .filter(item => agendaAreas.has(category(item)))
+    .sort((a,b)=>Number(Boolean(a.done))-Number(Boolean(b.done))||(a.time||'24:00').localeCompare(b.time||'24:00'));
+  const filters = [['uni','Universidade'],['con','Concurso'],['work','Trabalho'],['finance','Finanças'],['life','Vida pessoal'],['all','Todos']];
   const minWeek = state.sessions.filter(session => session.date >= weekDates(date)[0] && session.date <= date).reduce((total, session) => total + session.min, 0);
   const unlocked = achievements.filter(item => item.ok);
   const recent = [...unlocked].filter(item => state.achievementDates[item.n])
@@ -111,10 +119,10 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     uni: () => academicCard('uni', reportAcademic.uni),
     con: () => academicCard('con', reportAcademic.con),
     mission: () => missionView(mission, date, markBar),
-    agenda: () => `<div class="row sb">${title('Agenda diária', 'cal')}<time datetime="${selected}" class="tag">${longDate.format(parse(selected))}</time></div>${renderItems(agenda)}`,
-    upcoming: () => `${title('Próximos compromissos', 'cal')}${upcoming.length
+    agenda: () => `<div class="row sb">${title('Agenda integrada', 'cal')}<time datetime="${selected}" class="tag">${longDate.format(parse(selected))}</time></div><div class="row">${filters.map(([key,label])=>`<button class="sm" data-act="agenda-filter" data-id="${key}" aria-pressed="${key==='all'?agendaAreas.size===5:agendaAreas.has(key)}">${label}</button>`).join('')}</div>${renderItems(agenda)}`,
+    upcoming: () => `${title('Próximas provas', 'cal')}${upcoming.length
       ? `<ul class="upcoming-list">${upcoming.map(event => `<li><time datetime="${event.date}">${fmt(event.date)}</time><span>${esc(event.title)}<small>${labels[event.kind]}</small></span></li>`).join('')}</ul>`
-      : '<p class="muted small">Nenhum compromisso nos próximos 7 dias.</p>'}<a class="quiet-link" href="#calendario">Ver agenda integrada ${icon('chevron', 15)}</a>`,
+      : '<p class="muted small">Nenhuma prova nos próximos 7 dias.</p>'}<a class="quiet-link" href="#calendario">Ver agenda integrada ${icon('chevron', 15)}</a>`,
     reviews: () => `${title('Revisões pendentes', 'repeat')}<div class="dash-metric"><strong>${reviews.length}</strong><span>na fila de hoje</span></div><a class="quiet-link" href="#revisoes">Abrir revisões ${icon('chevron', 15)}</a>`,
     goals: () => `${title('Metas acadêmicas', 'target')}${['uni', 'con'].map(area => `<div class="goal-line theme-${area}"><div class="row sb"><b>${area === 'uni' ? 'Universidade' : 'Concurso'}</b><span>${reportAcademic[area].progress}%</span></div>${progress(reportAcademic[area].progress, 'Meta diária')}</div>`).join('')}`,
     weekly: () => `${title('Progresso semanal', 'chart')}<div class="dash-metric"><strong>${hm(minWeek)}</strong><span>nesta semana</span></div><p class="muted small">${streak} ${streak === 1 ? 'dia seguido' : 'dias seguidos'} de estudo</p><a class="quiet-link" href="#progresso">Ver desempenho ${icon('chevron', 15)}</a>`,
