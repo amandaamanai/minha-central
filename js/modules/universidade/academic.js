@@ -2,7 +2,7 @@ import { addDays, parse, today, uid } from '../../core/utils.js';
 import { validDay } from '../ganhos/model.js';
 
 export const emptyAcademics = () => ({
-  active:'', semesters:[], lessons:[], exceptions:[], assessments:[], attendance:[], contests:[], commitments:[]
+  active:'', semesters:[], lessons:[], exceptions:[], assessments:[], attendance:[], contests:[], commitments:[], planDates:{}
 });
 export const attendanceStates = ['Presente','Ausente','Parcialmente presente','Justificada','Aula cancelada','Não registrada'];
 const clock = value => typeof value==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -37,6 +37,8 @@ export function validateAcademics(data,subjects) {
     commitments:{title:nonempty,date:validDay,time:optClock,area:option(['uni','con','life']),notes:text}
   };
   check(data && typeof data==='object');
+  if(data.planDates!==undefined)check(data.planDates&&typeof data.planDates==='object'&&!Array.isArray(data.planDates)&&
+    Object.entries(data.planDates).every(([key,value])=>id(key)&&validDay(value)));
   for(const [key,fields] of Object.entries(schema)){
     const list=data[key];
     check(Array.isArray(list)&&list.every(item=>record(item,{id,...fields}))&&new Set(list.map(item=>item.id)).size===list.length);

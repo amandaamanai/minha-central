@@ -150,11 +150,12 @@ export function createAcademic({state,update,render,confirm}){
   function frequency(s){
     const list=state().academics.attendance.filter(item=>item.subject===s.id);
     const p=s.academic||defaults(s);
-    const data=attendanceReport(list,p,s.absences||0);
+    const data=attendanceReport(list,p);
     const percent=value=>value===null?'—':format(value)+'%';
     return section(esc(s.name),`<p>Unidade: ${esc(p.unit)} · Realizada ${format(data.held)} · Presenças ${format(data.present)} · Faltas ${format(data.missed)}
       · Aulas sem registro ${data.unrecorded}</p><p>Atual ${percent(data.actual)} · Projeção com presença integral ${percent(data.projected)}
       · Limite de faltas ${p.hours?format(data.limit):'—'} · Faltas permitidas ${p.hours?format(data.allowed):'—'} · Carga restante ${p.hours?format(data.remaining):'—'}</p>
+      ${s.absences?'<p class="muted">Faltas legadas sem unidade: '+s.absences+' em <a href="#extras">Registros anteriores</a>.</p>':''}
       ${p.hours&&data.allowed<=0?'<p class="pf-warning">Verifique o limite de faltas.</p>':''}
       <div class="row">${btn('profile','Configurar frequência',s.id)}${btn('attendance-new','Registrar aula',s.id)}</div>
       ${list.map(item=>row(dateLabel(item.date),esc(item.status)+' · '+format(item.duration)+' · '+esc(item.notes),btn('attendance-edit','Editar',item.id))).join('')||empty}`);
@@ -194,7 +195,7 @@ export function createAcademic({state,update,render,confirm}){
       ${selected().map(s=>{
         const profile=s.academic||defaults(s);
         const grade=gradeReport(a.assessments.filter(item=>item.subject===s.id),profile);
-        const frequency=attendanceReport(a.attendance.filter(item=>item.subject===s.id),profile,s.absences||0);
+        const frequency=attendanceReport(a.attendance.filter(item=>item.subject===s.id),profile);
         return row(s.name,[esc(get(a.semesters,s.semesterId)?.name||'Sem semestre'),format(profile.hours)+' '+esc(profile.unit),
           'Nota final '+format(grade.definitive),'Frequência '+(frequency.actual===null?'—':format(frequency.actual)+'%'),grade.status].join(' · '));
       }).join('')||empty}`);
@@ -220,7 +221,7 @@ export function createAcademic({state,update,render,confirm}){
     const lines=selected().map(s=>{
       const profile=s.academic||defaults(s);
       const report=gradeReport(state().academics.assessments.filter(item=>item.subject===s.id),profile);
-      const attendance=attendanceReport(state().academics.attendance.filter(item=>item.subject===s.id),profile,s.absences||0);
+      const attendance=attendanceReport(state().academics.attendance.filter(item=>item.subject===s.id),profile);
       return [get(state().academics.semesters,s.semesterId)?.name||'',s.name,profile.hours,profile.unit,report.definitive??'',attendance.actual??'',report.status];
     });
     const content=csvRows(['Semestre','Disciplina','Carga','Unidade','Nota final','Frequência registrada (%)','Situação'],lines);
@@ -244,6 +245,11 @@ export function createAcademic({state,update,render,confirm}){
       'assessment-new':()=>assessment(null,id),'assessment-edit':()=>assessment(get(a.assessments,id)),
       'attendance-new':()=>presence(null,...id.split('|')),'attendance-edit':()=>presence(get(a.attendance,id)),
       simulate:()=>simulationForm(s),'contest-new':()=>contestForm(),'contest-edit':()=>contestForm(get(a.contests,id)),
+      reschedule:()=>dialog('Reagendar conteúdo',day('Novo dia','date',a.planDates?.[id]||today(),true),data=>{
+        const date=data.get('date');
+        requireValue(date>=today(),'Escolha hoje ou uma data futura.');
+        update(next=>{(next.academics.planDates||={})[id]=date;});
+      }),
       'cycle-config':cycleForm,'history-export':exportHistory,
       commitment:()=>form('Novo compromisso','commitments',[field('Título','title','','text','required'),day('Data','date',id||today(),true),
         field('Horário','time','','time'),select('Área','area',[['uni','Universidade'],['con','Concurso'],['life','Vida pessoal']]),text('Observações','notes')],raw=>raw)

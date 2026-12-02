@@ -326,7 +326,7 @@ const planMap = () => {
     return [...exams.values()];
   });
   const end=subjects.map(s=>s.exam).sort().at(-1)||date;
-  return distributeTopics(subjects,date,{limit:S.settings.uniGoal,lessons:classesBetween(S,date,end)});
+  return distributeTopics(subjects,date,{limit:S.settings.uniGoal,lessons:classesBetween(S,date,end),manual:S.academics.planDates});
 };
 
 function startMock(){M={start:Date.now()};if(!tickId)tickId=setInterval(tick,1000);render()}
@@ -380,7 +380,7 @@ function vPlan(){
   if(!subs.length)return '<div class="empty"><h3>Nenhuma prova com data</h3><p>Cadastre avaliações na página Provas e o app distribui os conteúdos que faltam nos dias disponíveis.</p></div>';
   const pm=planMap(),days=[];for(let i=0;i<7;i++)days.push(addDays(today(),i));
   return `<div class="grid" style="margin-bottom:16px">${subs.map(s=>{const pend=s.topics.filter(t=>!t.studied).length,d=studyDays(s.exam,today());return `<div class="card" style="border-left:6px solid ${esc(s.color)}"><h3>${esc(s.name)}</h3><p class="small muted">Prova ${fmtFull(s.exam)} (${rel(s.exam)})</p><p style="margin-top:8px">${pend?`<b>${pend}</b> conteúdo${pend>1?'s':''} para estudar em <b>${d}</b> dia${d>1?'s':''}, cerca de <b>${(pend/d).toFixed(1).replace('.',',')}</b> por dia. ${diff(s.exam,today())>2?'Os 2 últimos dias ficam livres para revisão geral.':''}`:'Todos os conteúdos já foram estudados. Foque nas revisões.'}</p></div>`}).join('')}</div>
-  <div class="card"><h2>Próximos 7 dias</h2>${pm.overload?'<p class="pf-warning">Tempo insuficiente para ' + pm.overload + ' conteúdo(s) antes da prova.</p>':''}${days.map(d=>{const l=pm[d]||[];return `<div class="item"><div class="t"><b>${fmt(d)}</b> <span class="muted small">${d===today()?'hoje':parse(d).toLocaleDateString('pt-BR',{weekday:'long'})}</span>${l.length?l.map(x=>`<div class="small"><span class="dot" style="background:${esc(x.s.color)}"></span>${esc(x.t.name)} <span class="muted">· ${esc(x.s.name)}</span></div>`).join(''):'<div class="small muted">Nada planejado</div>'}</div></div>`}).join('')}</div>`;
+  <div class="card"><h2>Próximos 7 dias</h2>${pm.overload?'<p class="pf-warning">Tempo insuficiente para ' + pm.overload + ' conteúdo(s) antes da prova.</p>':''}${days.map(d=>{const l=pm[d]||[];return `<div class="item"><div class="t"><b>${fmt(d)}</b> <span class="muted small">${d===today()?'hoje':parse(d).toLocaleDateString('pt-BR',{weekday:'long'})}</span>${l.length?l.map(x=>`<div class="small"><span class="dot" style="background:${esc(x.s.color)}"></span>${esc(x.t.name)} <span class="muted">· ${esc(x.s.name)}</span> <button class="sm" data-ac="reschedule" data-id="${esc(x.t.id)}">Reagendar</button></div>`).join(''):'<div class="small muted">Nada planejado</div>'}</div></div>`}).join('')}</div>`;
 }
 function vEdital(){
   const subs=S.subjects.filter(s=>s.area==='con');

@@ -21,7 +21,7 @@ export function distributeTopics(subjects, date, options) {
 }
 
 
-function distributeWithinCapacity(subjects,date,{limit,lessons}){
+function distributeWithinCapacity(subjects,date,{limit,lessons,manual={}}){
   const schedule={};
   const load=new Map();
   for(const item of lessons){
@@ -34,8 +34,10 @@ function distributeWithinCapacity(subjects,date,{limit,lessons}){
   for(const item of pending){
     const cost=item.t.estimate||25;
     let placed=false;
-    for(let i=0;i<studyDays(item.s.exam,date);i++){
-      const day=addDays(date,i);
+    const chosen=manual[item.t.id];
+    const days=chosen&&chosen>=date&&chosen<item.s.exam?[chosen]:
+      Array.from({length:studyDays(item.s.exam,date)},(_,index)=>addDays(date,index));
+    for(const day of days){
       const reserved=(load.get(day)||0);
       if(reserved+cost>limit)continue;
       (schedule[day]||=[]).push(item);
