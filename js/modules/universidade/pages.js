@@ -211,10 +211,16 @@ export function createAcademic({state,update,render,confirm}){
     const cycle=state().academics.cycle||{adaptive:false,members:[],excluded:[],rounds:[]};
     dialog('Configurar ciclo',`<div class="mg-form-grid">${num('Minutos por ciclo','duration',state().settings.cycleMin,1)}
       ${select('Modalidade','adaptive',[['no','Proporcional'],['yes','Adaptativa']],cycle.adaptive?'yes':'no')}
+      ${num('Sessão mínima (min)','minSession',cycle.minSession??15,1)}${num('Sessão máxima (min)','maxSession',cycle.maxSession??60,1)}
+      ${select('Prioridade manual','priority',choices(subjects('con')),cycle.priority,'Sem prioridade')}
+      <fieldset><legend>Dias disponíveis (vazio inclui todos)</legend>${check('available',weekdays.map((name,index)=>[String(index),name]),(cycle.days||[]).map(String))}</fieldset>
       <fieldset><legend>Matérias participantes (vazio inclui todas)</legend>${check('member',choices(subjects('con')),cycle.members)}</fieldset>
       <p>Meta diária ajustável nas configurações. Rodadas registradas: ${cycle.rounds.length}.</p></div>`,data=>update(next=>{
+      const minSession=Number(data.get('minSession')),maxSession=Number(data.get('maxSession'));
+      requireValue(Number.isInteger(minSession)&&Number.isInteger(maxSession)&&maxSession>=minSession,'Confira a duração mínima e máxima da sessão.');
       next.settings.cycleMin=Number(data.get('duration'));
-      next.academics.cycle={...cycle,adaptive:data.get('adaptive')==='yes',members:data.getAll('member')};
+      next.academics.cycle={...cycle,minSession,maxSession,priority:data.get('priority'),days:data.getAll('available').map(Number),
+        adaptive:data.get('adaptive')==='yes',members:data.getAll('member')};
     }));
   }
   function exportHistory(){

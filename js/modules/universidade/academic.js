@@ -93,7 +93,8 @@ export function classesBetween(state,from,to) {
     const s=subjects.get(lesson.subject), semester=semesters.get(s.semesterId);
     const start=semester&&semester.start>lesson.from?semester.start:lesson.from;
     const end=semester&&semester.end<lesson.to?semester.end:lesson.to;
-    const overrides=new Map(academics.exceptions.filter(item=>!item.lesson || item.lesson===lesson.id).map(item=>[item.date,item]));
+    const overrides=new Map(academics.exceptions.filter(item=>!item.lesson).map(item=>[item.date,item]));
+    for(const item of academics.exceptions.filter(item=>item.lesson===lesson.id))if(!overrides.has(item.date))overrides.set(item.date,item);
     const event=(date,scheduled,time,finish)=>({id:lesson.id+'-'+scheduled,lesson:lesson.id,scheduled,kind:'lesson',area:'uni',date,
       title:s.name,s,time,finish,period:period(time),detail:lesson.room||lesson.type});
     const rows=[];
