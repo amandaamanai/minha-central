@@ -1,6 +1,6 @@
 # Changelog
 
-## Em revisão
+## v1.0.0
 
 - Finanças pessoais com conciliação de recebimentos do MeuGuru, caixa, cartões, orçamento e exportações.
 - Painel acadêmico, semestres, grade proporcional, avaliações, notas, frequência e preparo para concursos com edital hierárquico e ciclos.
