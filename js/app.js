@@ -1,3 +1,4 @@
+import {parseTopics,topicTree,topicProgress} from './modules/concurso/edital.js';
 import {lifeEvents} from './modules/vida/model.js';
 import {createLife,lifeRoutes} from './modules/vida/view.js';
 import {routineEvents} from './modules/rotina/model.js';
@@ -294,13 +295,24 @@ function taskForm(area,tk){
   });
 }
 function topicsForm(sid){
-  modal('Adicionar conteúdos',[{name:'list',label:'Um conteúdo por linha',type:'textarea',required:true,ph:'Limites\nDerivadas\nIntegrais',hint:'Dá para colar o programa ou o edital inteiro de uma vez.'}],'Adicionar',v=>{
-    const s=subj(sid);v.list.split('\n').map(x=>x.replace(/^[\s\-•*\d.)]+/,'').trim()).filter(Boolean).forEach(n=>s.topics.push({id:uid(),name:n,url:'',studied:null,rev:null,revs:[]}));persist();render();
+  modal('Adicionar conteúdos',[{name:'list',label:'Um conteúdo por linha',type:'textarea',required:true,
+    hint:'Para criar subtópicos, indente as linhas abaixo do tópico pai.'}],'Adicionar',v=>{
+    subj(sid).topics.push(...parseTopics(v.list,uid));persist();render();
   });
 }
 function topicEdit(sid,tid){
-  const s=subj(sid),t=s.topics.find(x=>x.id===tid);
-  modal('Editar conteúdo',[{name:'name',label:'Nome',value:t.name,required:true},{name:'url',label:'Link da aula ou do material (opcional)',value:t.url||'',ph:'youtube.com/…'},{name:'weight',label:'Peso do conteúdo (1 a 5)',type:'select',value:tw(t),options:[1,2,3,4,5].map(n=>[n,String(n)]),hint:'Usado no edital verticalizado.'}],'Salvar',v=>{t.name=v.name;t.url=safeUrl(v.url);t.weight=+v.weight||3;persist();render()});
+  const s=subj(sid),t=s.topics.find(item=>item.id===tid);
+  const parents=s.topics.some(item=>item.parent===tid)?[]:s.topics.filter(item=>item.id!==tid&&!item.parent);
+  modal('Editar conteúdo',[
+    {name:'name',label:'Nome',value:t.name,required:true},{name:'url',label:'Link de material',value:t.url||''},
+    {name:'parent',label:'Tópico pai',type:'select',value:t.parent||'',options:[['','Nenhum'],...parents.map(item=>[item.id,item.name])]},
+    {name:'weight',label:'Peso no edital (1 a 5)',type:'select',value:tw(t),options:[1,2,3,4,5].map(n=>[n,String(n)])},
+    {name:'difficulty',label:'Dificuldade',type:'select',value:t.difficulty||'Média',options:['Baixa','Média','Alta'].map(name=>[name,name])},
+    {name:'estimate',label:'Minutos estimados',type:'number',min:1,value:t.estimate||25}
+  ],'Salvar',v=>{
+    Object.assign(t,{name:v.name,url:safeUrl(v.url),weight:Number(v.weight)||3,parent:v.parent,difficulty:v.difficulty,
+      estimate:Math.max(1,parseInt(v.estimate)||25)});persist();render();
+  });
 }
 function linkForm(sid){
   modal('Adicionar link',[
@@ -310,8 +322,13 @@ function linkForm(sid){
   ],'Adicionar',v=>{const u=safeUrl(v.url);if(!u){setTimeout(() => dataError('Informe um endereço HTTP ou HTTPS válido.'));return}subj(sid).links.push({id:uid(),title:v.title,url:u,kind:v.kind});persist();render()});
 }
 
-function subjPct(s){const tot=s.topics.reduce((a,t)=>a+tw(t),0);return tot?pct(s.topics.filter(t=>t.studied).reduce((a,t)=>a+tw(t),0),tot):0}
-function editalPct(){const subs=S.subjects.filter(s=>s.area==='con'&&s.topics.length),tot=subs.reduce((a,s)=>a+sw(s),0);return tot?Math.round(subs.reduce((a,s)=>a+sw(s)*subjPct(s),0)/tot):0}
+function subjPct(s){return topicProgress(s.topics,tw).weighted;}
+let editalSearch='';
+function editalPct(subs,contest){
+  const weight=s=>contest?.subjects.find(item=>item.subject===s.id)?.weight||sw(s);
+  const total=subs.filter(s=>s.topics.length).reduce((sum,s)=>sum+weight(s),0);
+  return total?Math.round(subs.filter(s=>s.topics.length).reduce((sum,s)=>sum+weight(s)*subjPct(s),0)/total):0;
+}
 function cycleData() {
   const subjects = S.subjects.filter(subject => subject.area === 'con');
   const config=S.academics.cycle;
@@ -421,12 +438,26 @@ function vPlan(){
   return `<div class="grid" style="margin-bottom:16px">${subs.map(s=>{const pend=s.topics.filter(t=>!t.studied).length,d=studyDays(s.exam,today());return `<div class="card" style="border-left:6px solid ${esc(s.color)}"><h3>${esc(s.name)}</h3><p class="small muted">Prova ${fmtFull(s.exam)} (${rel(s.exam)})</p><p style="margin-top:8px">${pend?`<b>${pend}</b> conteúdo${pend>1?'s':''} para estudar em <b>${d}</b> dia${d>1?'s':''}, cerca de <b>${(pend/d).toFixed(1).replace('.',',')}</b> por dia. ${diff(s.exam,today())>2?'Os 2 últimos dias ficam livres para revisão geral.':''}`:'Todos os conteúdos já foram estudados. Foque nas revisões.'}</p></div>`}).join('')}</div>
   <div class="card"><h2>Próximos 7 dias</h2>${pm.overload?'<p class="pf-warning">Tempo insuficiente para ' + pm.overload + ' conteúdo(s) antes da prova.</p>':''}${days.map(d=>{const l=pm[d]||[];return `<div class="item"><div class="t"><b>${fmt(d)}</b> <span class="muted small">${d===today()?'hoje':parse(d).toLocaleDateString('pt-BR',{weekday:'long'})}</span>${l.length?l.map(x=>`<div class="small"><span class="dot" style="background:${esc(x.s.color)}"></span>${esc(x.t.name)} <span class="muted">· ${esc(x.s.name)}</span> <button class="sm" data-ac="reschedule" data-id="${esc(x.t.id)}">Reagendar</button></div>`).join(''):'<div class="small muted">Nada planejado</div>'}</div></div>`}).join('')}</div>`;
 }
+let editalContest='';
 function vEdital(){
-  const subs=S.subjects.filter(s=>s.area==='con');
-  if(!subs.length)return '<div class="empty"><h3>Edital vazio</h3><p>Cadastre matérias e conteúdos na aba Matérias. Aqui você marca o que já estudou e vê o percentual ponderado pelos pesos.</p></div>';
-  const ov=editalPct();
-  return `<div class="card con" style="margin-bottom:16px"><div class="row sb"><h2>Edital verticalizado</h2><span class="big">${ov}%</span></div><div class="bar" style="margin:8px 0"><i style="width:${ov}%;background:var(--con)"></i></div><p class="small muted">Progresso ponderado pelos pesos. Progresso simples ${pct(subs.flatMap(s=>s.topics).filter(t=>t.studied).length,subs.flatMap(s=>s.topics).length)}%. Consolidado após três revisões registradas. Os pesos ficam em Editar, na matéria e no conteúdo.</p></div>
-  <div class="stack">${subs.map(s=>{const p=subjPct(s);return `<div class="card" style="border-left:6px solid ${esc(s.color)}"><div class="row sb"><h3>${esc(s.name)} <span class="tag">peso ${sw(s)}</span></h3><b>${p}%</b></div><div class="bar" style="margin:8px 0"><i style="width:${p}%;background:${esc(s.color)}"></i></div>${s.topics.length?s.topics.map(t=>`<label class="item" style="font-weight:400;margin:0;cursor:pointer"><span class="t"><input type="checkbox" style="width:auto;margin-right:8px" data-act="ed-toggle" data-id="${t.id}"${t.studied?' checked':''}>${esc(t.name)} <small class="muted">${!t.studied?'Não iniciado':(t.rev?.n||0)>=3?'Consolidado':t.rev?.n?'Em revisão':'Estudado'}</small></span><span class="tag">peso ${tw(t)}</span></label>`).join(''):'<p class="muted small">Sem conteúdos. Adicione na aba Matérias.</p>'}</div>`}).join('')}</div>`;
+  const contest=S.academics.contests.find(item=>item.id===editalContest);
+  const subs=S.subjects.filter(s=>s.area==='con'&&(!contest||contest.subjects.some(item=>item.subject===s.id)));
+  const ov=editalPct(subs,contest),simple=topicProgress(subs.flatMap(s=>s.topics),()=>1).simple;
+  const status=t=>{
+    if(!t.studied)return 'Não iniciado';
+    const performance=acc(S.questions.filter(item=>item.topic===t.id||item.topic===t.name));
+    if((t.rev?.n||0)>=3&&performance.t>=20&&performance.p>=80)return 'Consolidado';
+    return t.rev?.n?'Em revisão':'Estudado';
+  };
+  const topic=t=>`<label class="item"><span class="t"><input type="checkbox" data-act="ed-toggle" data-id="${t.id}"${t.studied?' checked':''}> ${esc(t.name)}</span>
+    <span class="tag">Peso ${tw(t)} · ${esc(t.difficulty||'Média')} · ${status(t)}</span></label>`;
+  return `<section class="card con mg-section"><h2>Edital verticalizado</h2><p>${ov}% ponderado · ${simple}% simples</p>
+    <label>Concurso <select data-act="edital-contest"><option value="">Preparação contínua</option>${S.academics.contests.map(item=>`<option value="${item.id}"${item.id===editalContest?' selected':''}>${esc(item.name)}</option>`).join('')}</select></label>
+    <form id="edital-search" class="row"><label>Pesquisar <input name="query" value="${esc(editalSearch)}"></label><button class="sm">Pesquisar</button></form>
+    <p class="small muted">Quando há subtópicos, somente eles entram no cálculo. Consolidação exige três revisões e pelo menos 80% em 20 questões registradas.</p></section>
+    ${subs.map(s=>`<section class="card mg-section"><h3>${esc(s.name)} · ${subjPct(s)}%</h3>${topicTree(s.topics)
+      .filter(({item,children})=>[s.name,item.name,...children.map(row=>row.name)].some(name=>name.toLocaleLowerCase('pt-BR').includes(editalSearch.toLocaleLowerCase('pt-BR'))))
+      .map(({item,children})=>children.length?`<details open><summary>${esc(item.name)} · ${children.length} subtópicos</summary>${children.map(topic).join('')}</details>`:topic(item)).join('')}</section>`).join('')||'<p class="muted">Cadastre matérias em Concurso.</p>'}`;
 }
 function vCiclo(){
   const c=cycleData();
@@ -698,7 +729,7 @@ function vArea(a, panel = 'main'){
 function vAreaMain(a){
   const subs=a==='uni'?academics.selected():S.subjects.filter(s=>s.area===a),tasks=S.tasks.filter(k=>k.area===a).sort((x,y)=>(x.done-y.done)||x.due.localeCompare(y.due));
   const W=a==='uni'?'disciplina':'matéria';
-  let h=(a==='uni'?academics.semesterSelect():'')+`<div class="grid" style="margin-bottom:16px;align-items:start">${goalCard(a)}`;
+  let h=(a==='uni'?academics.semesterSelect()+`<p class="small">Próximas avaliações · <a href="#provas">${S.academics.assessments.filter(item=>item.status==='Agendada'&&item.date>=today()&&subs.some(s=>s.id===item.subject)).length} agendada(s) para o recorte selecionado</a></p>`:'')+`<div class="grid" style="margin-bottom:16px;align-items:start">${goalCard(a)}`;
   if(a==='con'){
     const d=S.settings.conDate;
     h+=`<div class="card con"><h2>Situação do edital</h2><p style="margin:8px 0 12px">${d?`Prova marcada para <b>${fmtFull(d)}</b> (${rel(d)}). As revisões passam a terminar antes dessa data.`:'Edital ainda não saiu. Seguindo no modo pré-edital: sem data, com revisões espaçadas normais.'}</p><div class="row"><button class="sm" data-act="con-date">${d?'Alterar data':'Informar data da prova'}</button>${d?'<button class="sm ghost" data-act="con-nodate">Voltar para sem data</button>':''}</div></div>`;
@@ -711,7 +742,8 @@ function tasksCard(a,tasks = S.tasks.filter(task => task.area === a).sort((x,y)=
   return `<div class="card" style="margin-top:20px"><div class="row sb"><h2>${a==='uni'?'Atividades acadêmicas':'Tarefas e simulados'}</h2><button class="sm" data-act="task-add" data-a="${a}">Nova atividade</button></div>${tasks.length?tasks.map(k=>taskRow(k,false)).join(''):'<p class="muted small" style="margin-top:10px">Nenhuma atividade cadastrada. Anote aqui o que for passado, com o prazo.</p>'}</div>`;
 }
 function academicDeadlines() {
-  const exams = events().filter(event => event.kind === 'exam' && event.area === 'uni' && event.date >= today()).sort((a,b) => a.date.localeCompare(b.date));
+  const ids=new Set(academics.selected().map(item=>item.id));
+  const exams = academicAgenda(S,today(),today()).filter(event => event.kind === 'exam' && event.area === 'uni' && !event.done && ids.has(event.s?.id) && event.date >= today()).sort((a,b) => a.date.localeCompare(b.date));
   const selected=new Set(academics.selected().map(item=>item.id));
   const tasks=S.tasks.filter(item=>item.area==='uni'&&(!item.subj||selected.has(item.subj))).sort((a,b)=>Number(a.done)-Number(b.done)||a.due.localeCompare(b.due));
   return academics.semesterSelect()+tasksCard('uni',tasks) + `<section class="card" style="margin-top:16px"><h2>Próximas provas</h2>${exams.length ? exams.map(agendaRow).join('') : '<p class="muted">Nenhuma prova agendada.</p>'}</section>`;
@@ -857,6 +889,9 @@ function render(){
 
 /* ---------- eventos ---------- */
 document.addEventListener('submit',event=>{
+  if(event.target.id==='edital-search'){
+    event.preventDefault();editalSearch=String(new FormData(event.target).get('query')||'');render();return;
+  }
   if(event.target.id!=='error-filters')return;
   event.preventDefault();
   errorFilters[event.target.dataset.area]=Object.fromEntries(new FormData(event.target));
@@ -925,7 +960,7 @@ document.addEventListener('click',e=>{
       S.tasks.forEach(k=>{if(k.subj===id)k.subj=''});selSubj=null;persist();render()});break}
     case 'topics-add':topicsForm(id);break;
     case 'topic-edit':{const x=T();if(x)topicEdit(x.s.id,id);break}
-    case 'topic-del':{const x=T();if(x)confirmBox('Excluir o conteúdo "'+x.t.name+'"?','Excluir',()=>{x.s.topics=x.s.topics.filter(t=>t.id!==id);for(const item of S.academics.assessments)item.topics=item.topics.filter(topic=>topic!==id);persist();render()});break}
+    case 'topic-del':{const x=T();if(x)confirmBox('Excluir o conteúdo "'+x.t.name+'"?','Excluir',()=>{x.s.topics=x.s.topics.filter(t=>t.id!==id);for(const t of x.s.topics)if(t.parent===id)t.parent='';for(const item of S.academics.assessments)item.topics=item.topics.filter(topic=>topic!==id);persist();render()});break}
     case 'link-add':linkForm(id);break;
     case 'link-del':{const s=subj(id);s.links=s.links.filter(l=>l.id!==b.dataset.x);persist();render();break}
     case 'task-add':taskForm(ar);break;
@@ -989,6 +1024,7 @@ document.addEventListener('change',e=>{
     return;
   }
   if(el.dataset.act==='task-toggle'){const k=S.tasks.find(x=>x.id===el.dataset.id);if(k){k.done=el.checked;if(k.status)k.status=el.checked?'Concluída':'A fazer';k.doneAt=el.checked?today():null;persist();render()}return}
+  if(el.dataset.act==='edital-contest'){editalContest=el.value;render();return}
   if(el.dataset.act==='performance-range'){performanceRange[el.dataset.a]=Number(el.value);render();return}
   if(el.dataset.act==='focus-area'){focusSel={area:el.value,subj:''};render();return}
   if(el.dataset.act==='focus-subj'){focusSel.subj=el.value;focusSel.topic='';render();return}

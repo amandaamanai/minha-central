@@ -7,7 +7,7 @@ const assets = [
   './css/variables.css', './css/base.css', './css/layout.css', './css/components.css', './css/responsive.css',
   './js/app.js', './js/core/utils.js', './js/core/router.js', './js/core/state.js',
   './js/core/storage.js', './js/core/migrations.js', './js/components/icons.js', './js/components/dialog.js',
-  './js/modules/concurso/cycle.js', './js/modules/revisoes/schedule.js',
+  './js/modules/concurso/cycle.js', './js/modules/concurso/edital.js', './js/modules/revisoes/schedule.js',
   './js/modules/vida/model.js', './js/modules/vida/view.js',
   './js/modules/rotina/model.js', './js/modules/rotina/view.js', './css/rotina.css',
   './js/modules/universidade/academic.js', './js/modules/universidade/pages.js', './css/academico.css',

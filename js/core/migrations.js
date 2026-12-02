@@ -33,7 +33,7 @@ const url = value => {
 const mark = optional(record({ kind: k => ['video', 'page', 'list'].includes(k), at: int, total: pos }));
 const review = nullable(record({ n: int, ease: num, interval: int, next: nullable(date) }));
 const topic = record({
-  id, name: str, url: optional(url), studied: nullable(date), rev: review, weight, mark, estimate:optional(pos),
+  id, name: str, url: optional(url), studied: nullable(date), rev: review, weight, mark, estimate:optional(pos), parent:optional(value=>value===''||id(value)), difficulty:optional(str),
   revs: optional(array(record({ date, r: rating => int(rating) && rating <= 3 })))
 });
 const grade = record({ id, name: str, weight: n => num(n) && n >= 1, score: nullable(finite) });
@@ -83,6 +83,9 @@ export function migrate(data) {
   const life=data.v>=8?validateLife(data.life):defaults.life;
   const routine=data.v>=8?validateRoutine(data.routine):defaults.routine;
   const subjects=data.subjects||[];
+  if(!subjects.every(subject=>subject.topics.every(item=>!item.parent||subject.topics.some(parent=>parent.id===item.parent&&!parent.parent&&parent.id!==item.id)))){
+    throw new Error('Hierarquia de conteúdos inválida.');
+  }
   const academics=validateAcademics(data.v>=7?data.academics:migrateAcademics(subjects),subjects);
   const previousDashboard=data.v>=7?(data.previousDashboard?normalizeDashboard(data.previousDashboard):null):
     data.dashboard?normalizeDashboard(data.dashboard):null;
