@@ -1,3 +1,6 @@
+import { createPersonal, personalRoutes } from './modules/pessoal/controller.js';
+import { personalEvents } from './modules/pessoal/report.js';
+import { syncReceipts } from './modules/pessoal/model.js';
 import { migrate } from './core/migrations.js';
 import { createFinance } from './modules/ganhos/controller.js';
 import { financeAgenda } from './modules/ganhos/report.js';
@@ -70,7 +73,7 @@ let focusSel={area:'uni',subj:''}, P=null, tickId=null, M=null;
 const REASONS=['Não sabia o conteúdo','Confundi conceitos','Erro de atenção','Faltou tempo','Chute'];
 const tw=t=>t.weight||3, sw=s=>s.weight||3;
 
-const areaName=a=>a==='finance-work'?'Ganhos profissionais':a==='work'?'MeuGuru':a==='uni'?'Universidade':(S.settings.conName||'Concurso');
+const areaName=a=>a==='personal-finance'?'Finanças pessoais':a==='finance-work'?'Ganhos profissionais':a==='work'?'MeuGuru':a==='uni'?'Universidade':(S.settings.conName||'Concurso');
 const subj=id=>S.subjects.find(s=>s.id===id);
 const examOf=s=>s?(s.exam||(s.area==='con'&&S.settings.conDate)||''):'';
 const topicsAll=()=>S.subjects.flatMap(s=>s.topics.map(t=>({t,s})));
@@ -484,9 +487,10 @@ function todayItems(date, plans, reviews) {
 
 function agendaRow(item) {
   const col = item.area === 'work' ? '#6C4187' : item.s?.color || '#386075';
-  const glyph = { rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', work:'briefcase', correction:'repeat' }[item.kind];
+  const glyph = { rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', 'personal-finance':'wallet', work:'briefcase', correction:'repeat' }[item.kind];
   let action = '';
-  if (item.kind === 'finance') action = `<button type="button" class="sm" data-fin="calendar-link" data-id="${item.date}">Ver calendário financeiro</button>`;
+  if (item.kind === 'personal-finance') action = `<button type="button" class="sm" data-pf="calendar-link" data-id="${item.date}">Ver calendário pessoal</button>`;
+  else if (item.kind === 'finance') action = `<button type="button" class="sm" data-fin="calendar-link" data-id="${item.date}">Ver calendário financeiro</button>`;
   else if (item.done) action = `<span class="okb" role="img" aria-label="Concluído">${icon('check',16)}</span>`;
   else if (item.area === 'work') action = `<button class="sm" data-mg="details" data-id="${item.activityId}">Abrir</button>`;
   else if (item.kind === 'rev' && item.due) action = `<button class="sm" data-act="review-one" data-id="${item.id}">Revisar</button>`;
@@ -575,9 +579,13 @@ function vSubject(s){
   return h;
 }
 const state = () => S;
-const events = () => [...academicEvents(S, nextReview), ...workEvents(S.work), ...financeAgenda(S.work,S.finance)];
+const events = () => [...academicEvents(S, nextReview), ...workEvents(S.work), ...financeAgenda(S.work,S.finance), ...personalEvents(S.personal)];
 function commitProfessional(patch) {
   const next = { ...S, ...patch };
+  if (patch.finance) {
+    next.personal = structuredClone(next.personal);
+    syncReceipts(next.personal,next.finance);
+  }
   if (personalState) {
     migrate(next);
     S = next;
@@ -593,6 +601,7 @@ function commitProfessional(patch) {
   }
 }
 const professional = createWork({ state, route: () => tab, render, commit: work => commitProfessional({work}) });
+const personalFinance = createPersonal({state,render,commit:commitProfessional});
 const financial = createFinance({ state, render, commit: commitProfessional, refresh: professional.refreshDetails });
 const vCal = calendarioView({ events, areaName, minutesOn, MESES, financeTypes: () => S.finance.preferences.agenda });
 const vProg = progressoView({ state, minutesOn, areaName, streak, acc });
@@ -643,7 +652,7 @@ function render(){
   if(!P)document.title = title + ' · Minha Central';
   const study = studyRoutes[tab];
   const future = futurePages.get(tab);
-  $app.innerHTML = (workRoutes.includes(tab) ? professional.view(tab) : routes[tab]?.()) ?? (study ? vArea(...study) : future ? futureView(future, title) : navigationDirectory(tab));
+  $app.innerHTML = (personalRoutes.includes(tab) ? personalFinance.view(tab) : workRoutes.includes(tab) ? professional.view(tab) : routes[tab]?.()) ?? (study ? vArea(...study) : future ? futureView(future, title) : navigationDirectory(tab));
   if(M){const sc=Math.floor((Date.now()-M.start)/1000);$mini.innerHTML=`<div class="mini"><span>Simulado <b data-mclock>${pad(Math.floor(sc/60))}:${pad(sc%60)}</b></span><button data-act="mock-end">Finalizar</button></div>`}
   else if(P){
     const left=Math.max(0,Math.ceil((P.end-Date.now())/1000));
@@ -694,7 +703,7 @@ document.addEventListener('click',e=>{
     case 'backup-import':if(!personalState)document.getElementById('backup-file').click();break;
     case 'demo': demo(); break;
     case 'leave-demo': leaveDemo(); break;
-    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work,finance:S.finance},true));break;
+    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work,finance:S.finance,personal:S.personal},true));break;
     case 'log-time':timeForm(ar,id);break;
     case 'log-q':questForm(ar,id);break;
     case 'review':{const x=T();if(x&&isDue(x.t,x.s)){applyReview(x.t,x.s,+b.dataset.r);persist();render()}break}
