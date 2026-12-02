@@ -33,7 +33,7 @@ export const modules = [
   ['principal', 'Organização'], ['estudos', 'Estudos'], ['trabalho', 'Trabalho'],
   ['financas', 'Finanças'], ['vida', 'Vida pessoal']
 ];
-const futureModules = new Set(['vida']);
+const futureModules = new Set();
 export const sizes = [['small', 'Pequeno'], ['medium', 'Médio'], ['wide', 'Amplo']];
 const validSizes = new Set(sizes.map(([id]) => id));
 

@@ -1,3 +1,5 @@
+import {lifeEvents} from './modules/vida/model.js';
+import {createLife,lifeRoutes} from './modules/vida/view.js';
 import {routineEvents} from './modules/rotina/model.js';
 import {createRoutine,routineRoutes} from './modules/rotina/view.js';
 import { academicAgenda, nextExam, migrateAcademics, classesBetween } from './modules/universidade/academic.js';
@@ -119,6 +121,7 @@ function showState(next) {
   P = null;
   M = null;
   routine.reset();
+  life.reset();
   render();
 }
 function replaceState(next, confirmed = false) {
@@ -740,7 +743,7 @@ function vSubject(s){
 const state = () => S;
 const eventsBetween=(from,to)=>[
   ...academicEvents(S,nextReview),...academicAgenda(S,from,to),...workEvents(S.work),...financeAgenda(S.work,S.finance),
-  ...personalEvents(S.personal),...routineEvents(S.routine,from,to)
+  ...personalEvents(S.personal),...routineEvents(S.routine,from,to),...lifeEvents(S.life,from,to)
 ].filter(item=>item.date>=from&&item.date<=to);
 const events = () => {
   const [from,to]=[dashboardDate,calSel,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);
@@ -781,6 +784,7 @@ function commitProfessional(patch) {
   }
 }
 const academics=createAcademic({state,render,confirm:confirmBox,update:mutate=>{const next=structuredClone(S.academics);const subjects=structuredClone(S.subjects);const settings=structuredClone(S.settings);mutate({academics:next,subjects,settings});commitProfessional({academics:next,subjects,settings});render();}});
+const life=createLife({state,render,update:mutate=>{const next=structuredClone(S.life);mutate(next);commitProfessional({life:next});render();}});
 const routine=createRoutine({state,render,events:eventsBetween,candidates:routineCandidates,
   update:mutate=>{const next=structuredClone(S.routine);mutate(next);commitProfessional({routine:next});render();},
   focus:block=>{if(P)return;startPomo(block.area,block.subject,block.topic,block.id);}
@@ -805,6 +809,7 @@ const studyLinks = {
   con: { main: 'concurso', edital: 'edital', ciclo: 'ciclo', mock: 'simulados', err: 'erros-concurso' }
 };
 const routes = {
+  ...Object.fromEntries(Object.keys(lifeRoutes).map(id=>[id,()=>life.view(id)])),
   ...Object.fromEntries(Object.keys(routineRoutes).map(id=>[id,()=>routine.view(id)])),
   ...Object.fromEntries(Object.keys(academicRoutes).map(id=>[id,()=>academics.view(id)])),
   'desempenho-universidade':()=>academicPerformance('uni'), 'desempenho-concurso':()=>academicPerformance('con'),
@@ -904,7 +909,7 @@ document.addEventListener('click',e=>{
     case 'backup-import':if(!personalState)document.getElementById('backup-file').click();break;
     case 'demo': demo(); break;
     case 'leave-demo': leaveDemo(); break;
-    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work,finance:S.finance,personal:S.personal},true));break;
+    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work,finance:S.finance,personal:S.personal,life:S.life,routine:S.routine},true));break;
     case 'log-time':timeForm(ar,id);break;
     case 'log-q':questForm(ar,id);break;
     case 'review':{const x=T();if(x&&isDue(x.t,x.s)){applyReview(x.t,x.s,+b.dataset.r);persist();render()}break}

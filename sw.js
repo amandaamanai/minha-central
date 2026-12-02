@@ -8,6 +8,7 @@ const assets = [
   './js/app.js', './js/core/utils.js', './js/core/router.js', './js/core/state.js',
   './js/core/storage.js', './js/core/migrations.js', './js/components/icons.js', './js/components/dialog.js',
   './js/modules/concurso/cycle.js', './js/modules/revisoes/schedule.js',
+  './js/modules/vida/model.js', './js/modules/vida/view.js',
   './js/modules/rotina/model.js', './js/modules/rotina/view.js', './css/rotina.css',
   './js/modules/universidade/academic.js', './js/modules/universidade/pages.js', './css/academico.css',
   './js/modules/universidade/planning.js', './js/modules/universidade/records.js',

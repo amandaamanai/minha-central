@@ -1,4 +1,5 @@
 import { overview as personalOverview } from '../pessoal/report.js';
+import { habitOn } from '../vida/model.js';
 import { invoices } from '../pessoal/model.js';
 import { goalPeriod, sum } from '../ganhos/model.js';
 import { totals, ledger } from '../ganhos/report.js';
@@ -11,11 +12,7 @@ import { visibleCards } from './preferences.js';
 
 const longDate = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-const planned = {
-  training: ['Treinos', 'activity', 'Planejamento semanal', 'treinos'],
-  habits: ['Hábitos', 'check', 'Acompanhamento diário', 'habitos'],
-  'future-health': ['Metas de hábitos e treinos', 'heart', 'Evolução da rotina', 'habitos']
-};
+const planned = {};
 const labels = { task: 'Atividade', lesson: 'Aula', planned:'Bloco planejado',workout:'Treino',habit:'Hábito', session: 'Sessão de estudo', mock: 'Simulado', manual:'Compromisso', exam: 'Prova', rev: 'Revisão', study: 'Estudo planejado', cycle: 'Ciclo de estudos', work:'MeuGuru', correction:'Correção MeuGuru', finance:'Ganhos profissionais', 'personal-finance':'Finanças pessoais' };
 
 export function eventDetails(item) {
@@ -101,7 +98,14 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
   const unlocked = achievements.filter(item => item.ok);
   const recent = [...unlocked].filter(item => state.achievementDates[item.n])
     .sort((a, b) => state.achievementDates[b.n] - state.achievementDates[a.n]).slice(0, 2);
+  const life=state.life;
+  const workoutSummary=life.plans.filter(item=>item.days.includes(parse(date).getDay())&&item.mode!=='Descanso');
+  const habits=life.habits.filter(item=>habitOn(item,date));
+  const doneHabits=habits.filter(item=>(life.logs.find(log=>log.habit===item.id&&log.date===date)?.value||0)>=item.target).length;
   const renderers = {
+    training:()=>`${title('Treinos','activity')}<p>${workoutSummary.length} planejado(s) hoje</p><a href="#treinos">Abrir treinos</a>`,
+    habits:()=>`${title('Hábitos','check')}<p>${doneHabits}/${habits.length} concluídos hoje</p><a href="#habitos">Abrir hábitos</a>`,
+    'future-health':()=>`${title('Rotina pessoal','heart')}<p>${workoutSummary.length} treino(s) e ${habits.length-doneHabits} hábito(s) pendente(s)</p><a href="#vida">Abrir rotina</a>`,
     work: () => `${title('MeuGuru','briefcase')}<div class="dash-counts"><span><b>${professional.todo}</b> a fazer</span><span><b>${professional.doing}</b> em andamento</span><span><b>${professional.soon}</b> nas próximas 24h</span></div><a href="#meuguru" class="quiet-link">Abrir MeuGuru</a>`,
     earnings: () => `${title('Ganhos profissionais','wallet')}<div class="dash-counts"><span><b>${money(finance.produced)}</b> produzidos no mês</span><span><b>${money(finance.available)}</b> disponíveis para saque</span><span><b>${money(finance.waiting+finance.reached)}</b> aguardando liberação</span><span><b>${money(finance.received)}</b> recebidos no mês</span></div><a href="#ganhos" class="quiet-link">Ver ganhos</a>`,
     'work-production-goal': () => financeCard('Meta mensal de produção',finance.produced,goal?.monthly?'Meta de '+money(goal.monthly):'Meta desativada'),

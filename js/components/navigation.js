@@ -28,7 +28,7 @@ export const groups = [
     ['metas-financeiras', 'Caixinhas e metas', 'target'], ['calendario-financeiro', 'Calendário financeiro', 'cal']
   ]],
   ['vida', 'Vida pessoal', 'heart', [
-    ['treinos', 'Treinos', 'activity'], ['habitos', 'Hábitos e rotina', 'check']
+    ['vida', 'Rotina pessoal','heart'], ['treinos', 'Treinos', 'activity'], ['habitos', 'Hábitos', 'check'], ['historico-treinos','Histórico de treinos','book']
   ]],
   ['sistema', 'Sistema', 'sliders', [
     ['conquistas', 'Conquistas', 'trophy'], ['guia', 'Guia', 'book'],
