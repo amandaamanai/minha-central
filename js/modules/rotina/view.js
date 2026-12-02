@@ -118,7 +118,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
   function eventCard(item,bad){
     const controls=item.kind==='manual'&&item.series?btn('event-edit','Editar',item.series+'|'+item.original)+btn('event-delete','Excluir',item.series+'|'+item.original):
       item.kind==='planned'?btn('block-edit','Editar',item.id)+(item.done?'':btn('study','Iniciar',item.id))+btn('block-delete','Cancelar',item.id):'';
-    return `<article class="routine-event" data-kind="${item.kind}"${item.color?` style="--event-color:${esc(item.color)}"`:''}
+    return `<article tabindex="-1" id="rt-${esc(item.id)}" class="routine-event" data-kind="${item.kind}"${item.color?` style="--event-color:${esc(item.color)}"`:''}
       ${item.kind==='planned'&&!item.locked&&!item.done?` draggable="true" data-movable="${esc(item.id)}"`:''}>
       <b>${esc(item.title)}</b><p class="small">${item.time?esc(item.time)+(item.finish?'–'+esc(item.finish)+' · '+hm(accuracy(item.time,item.finish)):''):'Sem horário'}
       · ${esc(kinds[item.kind]||item.kind)}${item.done?' · Concluído':''}</p>
@@ -134,12 +134,37 @@ export function createRoutine({state,update,render,events,candidates,focus}){
     return days;
   };
   const listing=(list,bad)=>list.slice().sort((a,b)=>(a.time||'24:00').localeCompare(b.time||'24:00')).map(item=>eventCard(item,bad)).join('');
+  function timedWeek(days,items){
+    const timed=items.filter(item=>item.time);
+    if(!timed.length)return '';
+    const start=Math.floor(Math.min(...timed.map(item=>minute(item.time)))/60)*60;
+    const end=Math.min(1440,Math.ceil(Math.max(...timed.map(item=>item.finish?minute(item.finish):minute(item.time)+30))/60)*60);
+    const hourCount=(end-start)/60;
+    const dates=days.map(date=>{
+      const records=timed.filter(item=>item.date===date).sort((a,b)=>a.time.localeCompare(b.time));
+      const occupied=[];
+      const positioned=records.map(item=>{
+        const begin=minute(item.time);
+        const finish=item.finish?minute(item.finish):Math.min(end,begin+30);
+        let column=occupied.findIndex(value=>value<=begin);
+        if(column<0)column=occupied.length;
+        occupied[column]=finish;
+        return {item,begin,finish,column};
+      });
+      return `<div class="rt-lane">${positioned.map(({item,begin,finish,column})=>`<button type="button" class="rt-slot" data-rt="event-jump" data-id="${esc(item.id)}"
+        style="--offset:${(begin-start)/60};--span:${(finish-begin)/60};--column:${column};--columns:${occupied.length}"
+        data-kind="${item.kind}">${esc(item.time)} ${esc(item.title)}</button>`).join('')}</div>`;
+    });
+    return `<div class="rt-timeline" style="--hours:${hourCount}"><span></span>
+      ${days.map(date=>`<b${date===today()?' class="ac-current"':''}>${weekNames[parse(date).getDay()]} ${date.slice(8)}</b>`).join('')}
+      <div class="rt-hours">${Array.from({length:hourCount},(_,index)=>`<span>${time(start+index*60)}</span>`).join('')}</div>${dates.join('')}</div>`;
+  }
   function agenda(){
     const days=rangeOf(),all=events(days[0],days.at(-1));
     const filtered=all.filter(item=>routine().filters.includes(item.kind)),bad=conflicts(all);
     const active=filtered.filter(item=>item.date===date);
     const visible=mode==='month'?`<div class="routine-month">${'<span></span>'.repeat((parse(days[0]).getDay()+6)%7)}${days.map(d=>btn('select-day',parse(d).getDate()+' · '+filtered.filter(item=>item.date===d).length,d,`aria-pressed="${d===date}" aria-label="${fmtFull(d)}"`)).join('')}</div>`:
-      mode==='week'?`<div class="routine-week">${days.map(d=>{
+      mode==='week'?`${timedWeek(days,filtered)}<div class="routine-week">${days.map(d=>{
         const eventsOnDay=filtered.filter(item=>item.date===d);
         const open=subtract(routine().windows.filter(item=>item.day===parse(d).getDay()&&item.area!=='rest').map(item=>({start:minute(item.start),end:minute(item.end)})),
           [...all.filter(item=>item.date===d&&item.time&&item.finish),...routine().windows.filter(item=>item.day===parse(d).getDay()&&item.area==='rest').map(item=>({time:item.start,finish:item.end}))]
@@ -173,6 +198,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
   }
   const actions={
     previous:()=>navigate(-1),next:()=>navigate(1),today:()=>{date=today();render();},mode:id=>{mode=id;render();},
+    'event-jump':id=>document.getElementById('rt-'+id)?.focus(),
     'select-day':id=>{date=id;render();},'event-new':()=>eventForm(),'event-edit':id=>eventForm(...id.split('|')),'event-delete':id=>confirmDelete(...id.split('|')),
     'block-new':()=>blockForm(),'block-edit':id=>blockForm(id,false),'draft-edit':id=>blockForm(id,true),
     'block-delete':id=>flow('Cancelar bloco',['<p>O registro ficará no histórico.</p>'],()=>update(next=>{next.blocks.find(item=>item.id===id).status='Cancelado';}),'Cancelar bloco'),
