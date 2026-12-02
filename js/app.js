@@ -348,9 +348,31 @@ function mockForm(mk,mins){
     {name:'blank',label:'Questões em branco',type:'number',min:0,value:mk?.blank},
     {name:'score',label:'Nota (conforme regra informada)',value:mk?.score},
     {name:'rule',label:'Regra de pontuação',value:mk?.rule},
+    {name:'correctPoints',label:'Pontos por acerto (opcional)',type:'number',min:0,value:mk?.correctPoints},
+    {name:'penalty',label:'Desconto por erro (opcional)',type:'number',min:0,value:mk?.penalty},
+    ...S.subjects.filter(item=>item.area==='con').flatMap(item=>{
+      const row=mk?.breakdown?.find(row=>row.subject===item.id);
+      return [{name:'total_'+item.id,label:item.name+' · questões',type:'number',min:0,value:row?.total},
+        {name:'correct_'+item.id,label:item.name+' · acertos',type:'number',min:0,value:row?.correct}];
+    }),
     {name:'notes',label:'Observações',type:'textarea',value:mk?.notes},
     {name:'date',label:'Dia',type:'date',value:mk?mk.date:today()}
-  ],'Salvar',v=>{const t=Math.max(1,parseInt(v.total)||0),c=Math.min(t,Math.max(0,parseInt(v.correct)||0));const o={name:v.name,banca:v.banca,total:t,correct:c,minutes:parseInt(v.minutes)||0,limit:parseInt(v.limit)||0,date:v.date||today(),contest:v.contest,blank:Math.min(t-c,Math.max(0,parseInt(v.blank)||0)),score:v.score,rule:v.rule,notes:v.notes};if(mk)Object.assign(mk,o);else{S.mocks.push({id:uid(),...o});if(o.minutes)S.sessions.push({id:uid(),date:o.date,area:'con',subj:'',min:o.minutes})}persist();render()});
+  ],'Salvar',v=>{
+    const total=Math.max(1,parseInt(v.total)||0),correct=Math.min(total,Math.max(0,parseInt(v.correct)||0));
+    const blank=Math.min(total-correct,Math.max(0,parseInt(v.blank)||0));
+    const breakdown=S.subjects.filter(item=>item.area==='con'&&Number(v['total_'+item.id])>0).map(item=>{
+      const count=parseInt(v['total_'+item.id]),right=parseInt(v['correct_'+item.id])||0;
+      return {subject:item.id,total:count,correct:Math.min(count,right)};
+    });
+    const result={name:v.name,banca:v.banca,total,correct,minutes:parseInt(v.minutes)||0,limit:parseInt(v.limit)||0,date:v.date||today(),
+      contest:v.contest,blank,score:v.score,rule:v.rule,notes:v.notes,breakdown,correctPoints:v.correctPoints,penalty:v.penalty};
+    if(mk)Object.assign(mk,result);
+    else{
+      S.mocks.push({id:uid(),...result});
+      if(result.minutes)S.sessions.push({id:uid(),date:result.date,area:'con',subj:'',min:result.minutes});
+    }
+    persist();render();
+  });
 }
 function errorForm(area,er){
   const subs=S.subjects.filter(s=>s.area===area);
@@ -424,7 +446,11 @@ function vMock(){
   const topicSummary=[...topics].map(([name,items])=>({name,...acc(items)})).sort((a,b)=>(b.t-b.c)-(a.t-a.c));
   return `<div class="row sb" style="margin-bottom:12px"><div><h2>Simulados</h2><p class="muted small">Cronometre a prova inteira e registre o resultado ao finalizar.</p></div><div class="row"><button class="sm" data-act="log-q" data-a="con">Registrar questões</button><button class="con sm" data-act="mock-start"${M?' disabled':''}>Iniciar simulado</button><button class="sm" data-act="mock-add">Registrar sem cronômetro</button></div></div>
   ${ms.length>1?`<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:6px">Evolução dos acertos (%)</h3>${mockChart(S.mocks)}</div>`:''}
-  <div class="card" style="margin-bottom:16px">${ms.length?ms.map(m=>{const p=pct(m.correct,m.total),mq=m.minutes&&m.total?(m.minutes/m.total).toFixed(1).replace('.',','):'';return `<div class="item"><div class="t"><b>${esc(m.name)}</b>${m.banca?` <span class="tag con">${esc(m.banca)}</span>`:''}<div class="small muted">${fmtFull(m.date)} · ${m.correct}/${m.total} acertos (${p}%)${m.minutes?' · '+m.minutes+' min, '+mq+' min por questão':''}${m.limit?` · ${m.minutes<=m.limit?'dentro do tempo':'passou '+(m.minutes-m.limit)+' min do limite'}`:''}</div></div><div class="row"><button class="sm ghost" data-act="mock-edit" data-id="${m.id}">Editar</button><button class="sm ghost danger" data-act="mock-del" data-id="${m.id}">Excluir</button></div></div>`}).join(''):'<p class="muted">Nenhum simulado registrado ainda.</p>'}</div>
+  <div class="card" style="margin-bottom:16px">${ms.length?ms.map(m=>{const p=pct(m.correct,m.total),mq=m.minutes&&m.total?(m.minutes/m.total).toFixed(1).replace('.',','):'';return `<div class="item"><div class="t"><b>${esc(m.name)}</b>${m.banca?` <span class="tag con">${esc(m.banca)}</span>`:''}<div class="small muted">${fmtFull(m.date)} · ${m.correct}/${m.total} acertos (${p}%)${m.minutes?' · '+m.minutes+' min, '+mq+' min por questão':''}${m.limit?` · ${m.minutes<=m.limit?'dentro do tempo':'passou '+(m.minutes-m.limit)+' min do limite'}`:''}</div>
+    ${m.blank!==undefined?`<div class="small muted">${m.total-m.correct-m.blank} erros · ${m.blank} em branco</div>`:''}
+    ${m.score?`<div class="small">Nota registrada: ${esc(m.score)}</div>`:''}
+    ${m.correctPoints?`<div class="small">Pontuação pela regra configurada: ${f1(m.correct*Number(m.correctPoints)-(m.total-m.correct-(m.blank||0))*Number(m.penalty||0))}</div>`:''}
+    ${m.breakdown?.length?`<details><summary>Desempenho por matéria</summary>${m.breakdown.map(item=>`<p>${esc(subj(item.subject)?.name||'Matéria')} · ${item.correct}/${item.total} acertos</p>`).join('')}</details>`:''}</div><div class="row"><button class="sm ghost" data-act="mock-edit" data-id="${m.id}">Editar</button><button class="sm ghost danger" data-act="mock-del" data-id="${m.id}">Excluir</button></div></div>`}).join(''):'<p class="muted">Nenhum simulado registrado ainda.</p>'}</div>
   <div class="card"><h2>Desempenho por banca</h2><p class="muted small" style="margin:4px 0 8px">Junta questões avulsas e simulados em que você informou a banca.</p>${bl.length?`<div class="overflow"><table><thead><tr><th>Banca</th><th>Questões</th><th>Acertos</th></tr></thead><tbody>${bl.map(b=>`<tr><td>${esc(b.n)}</td><td>${b.t}</td><td>${pct(b.c,b.t)}% (${b.c}/${b.t})</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Informe a banca ao registrar questões ou simulados para ver a comparação aqui.</p>'}</div>
   <div class="card mg-section"><h2>Questões por conteúdo</h2>${topicSummary.map(item=>`<div class="item"><b>${esc(item.name)}</b><span>${item.c}/${item.t} acertos · ${item.t-item.c} erros</span></div>`).join('')||'<p class="muted">Informe o conteúdo nos registros de questões.</p>'}</div>`;
 }
