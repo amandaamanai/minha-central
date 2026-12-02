@@ -20,7 +20,23 @@ const optDay = value => value===''||validDay(value);
 const id = value => text(value) && /^[a-z\d_-]{1,128}$/i.test(value);
 
 export function validateAcademics(data,subjects) {
-  const check = valid => {if(!valid)throw new Error('Registros acadêmicos inválidos. Confira datas, valores e vínculos.');};
+  const check=(valid,message)=>{if(!valid)throw new Error(message);};
+  const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+  const labels={semesters:'Semestre',lessons:'Horário',exceptions:'Alteração de aula',assessments:'Avaliação',
+    attendance:'Frequência',contests:'Concurso',commitments:'Compromisso'};
+  const fields={id:'identificador',name:'nome ou código',start:'início',end:'encerramento',course:'curso',institution:'instituição',
+    notes:'observações',closed:'situação do semestre',subject:'disciplina vinculada',weekday:'dia da semana',room:'sala',
+    type:'tipo',from:'início da vigência',to:'fim da vigência',lesson:'horário vinculado',date:'data',action:'ação',
+    alternate:'nova data',reason:'motivo',title:'título',time:'horário',weight:'peso',max:'nota máxima',score:'nota obtida',
+    topics:'conteúdos associados',status:'situação',duration:'duração',present:'duração presente',agency:'órgão',role:'cargo',
+    board:'banca',education:'escolaridade',expected:'data prevista',link:'link do edital',subjects:'matérias e pesos',area:'área',
+    hours:'carga horária',minimum:'média mínima',frequency:'frequência mínima',unit:'unidade de frequência',justification:'tratamento de justificativas',
+    method:'critério de avaliação',finalWeight:'peso da prova final',code:'código',teacher:'professor',credits:'créditos',
+    syllabus:'ementa',bibliography:'bibliografia'};
+  const verifyFields=(item,schema,label)=>{
+    check(object(item),label+': registro inválido.');
+    for(const [key,test] of Object.entries(schema))check(test(item[key]),label+': confira '+(fields[key]||key)+'.');
+  };
   const university = new Set(subjects.filter(item=>item.area==='uni').map(item=>item.id));
   const contest = new Set(subjects.filter(item=>item.area==='con').map(item=>item.id));
   const subject = value=>university.has(value);
@@ -33,44 +49,73 @@ export function validateAcademics(data,subjects) {
     attendance:{subject,date:validDay,status:option(attendanceStates),duration:positive,present:number,notes:text},
     contests:{name:nonempty,agency:text,role:text,board:text,education:text,status:text,expected:optDay,date:optDay,
       link:value=>value===''||text(value)&&/^https?:\/\//i.test(value)&&URL.canParse(value),notes:text,
-      subjects:value=>Array.isArray(value)&&value.every(item=>contest.has(item.subject)&&positive(item.weight))},
+      subjects:value=>Array.isArray(value)&&value.every(item=>item&&contest.has(item.subject)&&positive(item.weight))},
     commitments:{title:nonempty,date:validDay,time:optClock,area:option(['uni','con','life']),notes:text}
   };
-  check(data && typeof data==='object');
-  if(data.planDates!==undefined)check(data.planDates&&typeof data.planDates==='object'&&!Array.isArray(data.planDates)&&
-    Object.entries(data.planDates).every(([key,value])=>id(key)&&validDay(value)));
-  for(const [key,fields] of Object.entries(schema)){
+  check(object(data),'O conjunto de registros acadêmicos está ausente ou inválido.');
+  if(data.planDates!==undefined){
+    check(object(data.planDates),'As datas do plano de estudos estão inválidas.');
+    for(const [key,value] of Object.entries(data.planDates))check(id(key)&&validDay(value),'Plano de estudos: confira a data vinculada a '+key+'.');
+  }
+  const location=(key,item,index)=>labels[key]+' '+(item?.name||item?.title||item?.id||'#'+(index+1));
+  for(const [key,rules] of Object.entries(schema)){
     const list=data[key];
-    check(Array.isArray(list)&&list.every(item=>record(item,{id,...fields}))&&new Set(list.map(item=>item.id)).size===list.length);
+    check(Array.isArray(list),'Lista acadêmica inválida: '+labels[key]+'.');
+    const ids=new Set();
+    list.forEach((item,index)=>{
+      const label=location(key,item,index);
+      verifyFields(item,{id,...rules},label);
+      check(!ids.has(item.id),label+': identificador duplicado ('+item.id+').');
+      ids.add(item.id);
+    });
   }
   const semesters=new Set(data.semesters.map(item=>item.id));
-  check(data.active===''||data.semesters.some(item=>item.id===data.active&&!item.closed));
-  check(subjects.every(item=>!item.semesterId||semesters.has(item.semesterId)));
-  check(data.semesters.every(item=>item.start<=item.end));
-  check(data.lessons.every(item=>item.start<item.end&&item.from<=item.to));
+  check(data.active===''||data.semesters.some(item=>item.id===data.active&&!item.closed),
+    'Semestre ativo: selecione um semestre existente e aberto.');
+  for(const item of subjects)check(!item.semesterId||semesters.has(item.semesterId),
+    'Disciplina '+item.name+': semestre vinculado não encontrado ('+item.semesterId+').');
+  for(const item of data.semesters)check(item.start<=item.end,
+    'Semestre '+item.name+': a data de encerramento deve ser igual ou posterior à data de início.');
+  for(const item of data.lessons){
+    const label='Horário '+item.id;
+    check(item.start<item.end,label+': o horário de término deve ser posterior ao de início.');
+    check(item.from<=item.to,label+': o fim da vigência deve ser igual ou posterior ao início.');
+  }
   const lessons=new Set(data.lessons.map(item=>item.id));
-  check(data.exceptions.every(item=> (!item.lesson||lessons.has(item.lesson)) &&
-    (item.action==='cancel'||Boolean(item.lesson&&item.alternate&&item.start&&item.end&&item.start<item.end))));
-  check(new Set(data.exceptions.map(item=>item.lesson+':'+item.date)).size===data.exceptions.length);
-  check(data.assessments.every(item=>(item.score===null||item.score<=item.max)&&
-    item.topics.every(topic=>subjects.find(subject=>subject.id===item.subject).topics.some(value=>value.id===topic))));
+  const exceptions=new Set();
+  for(const item of data.exceptions){
+    const label='Alteração de aula em '+item.date;
+    check(!item.lesson||lessons.has(item.lesson),label+': horário vinculado não encontrado.');
+    check(item.action==='cancel'||Boolean(item.lesson&&item.alternate&&item.start&&item.end&&item.start<item.end),
+      label+': informe aula, nova data e horários de início e fim em ordem.');
+    const key=item.lesson+':'+item.date;
+    check(!exceptions.has(key),label+': já existe uma alteração para esse horário e data.');
+    exceptions.add(key);
+  }
+  for(const item of data.assessments){
+    check(item.score===null||item.score<=item.max,'Avaliação '+item.title+': a nota obtida não pode superar a nota máxima.');
+    const topics=new Set(subjects.find(subject=>subject.id===item.subject).topics.map(topic=>topic.id));
+    check(item.topics.every(topic=>topics.has(topic)),'Avaliação '+item.title+': associe conteúdos da disciplina selecionada.');
+  }
   if(data.cycle!==undefined){
-    check(record(data.cycle,{adaptive:value=>typeof value==='boolean',members:value=>Array.isArray(value)&&value.every(id),
+    verifyFields(data.cycle,{adaptive:value=>typeof value==='boolean',members:value=>Array.isArray(value)&&value.every(id),
       excluded:value=>Array.isArray(value)&&value.every(id), priority:value=>value===undefined||value===''||id(value),
       days:value=>value===undefined||Array.isArray(value)&&value.every(day=>Number.isInteger(day)&&day>=0&&day<=6),
       minSession:value=>value===undefined||Number.isInteger(value)&&value>0,
       maxSession:value=>value===undefined||Number.isInteger(value)&&value>=data.cycle.minSession,
       rounds:value=>Array.isArray(value)&&value.every(round=>
-        record(round,{start:validDay,end:validDay,subjects:items=>Array.isArray(items)&&items.every(item=>record(item,{id,name:text,target:number,done:number}))}))}));
+        record(round,{start:validDay,end:validDay,subjects:items=>Array.isArray(items)&&items.every(item=>record(item,{id,name:text,target:number,done:number}))}))},'Ciclo de estudos');
   }
-  check(data.attendance.every(item=>item.present<=item.duration));
+  for(const item of data.attendance)check(item.present<=item.duration,
+    'Frequência em '+item.date+' ('+item.id+'): a duração presente não pode superar a duração da aula.');
   for(const item of subjects){
     const profile=item.academic;
-    if(!profile)continue;
-    check(record(profile,{hours:number,minimum:number,frequency:number,unit:option(['Horas','Horas-aula','Encontros']),
+    if(profile===undefined||profile===null)continue;
+    verifyFields(profile,{hours:number,minimum:number,frequency:number,unit:option(['Horas','Horas-aula','Encontros']),
       justification:option(['Ausência','Abono','Presença']),method:option(['weighted','mean','sum','final']),
-      finalWeight:value=>positive(value)&&value<100,code:text,teacher:text,credits:number,type:text,room:text,syllabus:text,bibliography:text,notes:text}));
-    check(profile.frequency<=100&&(profile.minimum<=10||profile.method==='sum'));
+      finalWeight:value=>positive(value)&&value<100,code:text,teacher:text,credits:number,type:text,room:text,syllabus:text,bibliography:text,notes:text},'Disciplina '+item.name);
+    check(profile.frequency<=100,'Disciplina '+item.name+': a frequência mínima não pode superar 100%.');
+    check(profile.minimum<=10||profile.method==='sum','Disciplina '+item.name+': a média mínima não pode superar 10 neste critério.');
   }
   return data;
 }
@@ -78,7 +123,7 @@ export function validateAcademics(data,subjects) {
 export function migrateAcademics(subjects) {
   const data=emptyAcademics();
   for(const item of subjects.filter(subject=>subject.area==='uni')){
-    if(item.exam) data.assessments.push({id:'exam-'+item.id,subject:item.id,title:'Prova de '+item.name,type:'Prova',
+    if(item.exam) data.assessments.push({id:item.id.length>123?'legacy-exam-'+data.assessments.length:'exam-'+item.id,subject:item.id,title:'Prova de '+item.name,type:'Prova',
       date:item.exam,time:'',weight:1,max:10,score:null,topics:[],notes:'',status:'Agendada'});
   }
   return data;

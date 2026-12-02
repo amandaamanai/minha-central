@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.1
+
+- O cadastro de semestre exige datas explícitas e informa quando o encerramento antecede o início.
+- A validação acadêmica identifica os registros e campos inválidos. A migração preserva referências antigas e importa provas de disciplinas com identificadores longos.
+
 ## v1.0.0
 
 - Finanças pessoais com conciliação de recebimentos do MeuGuru, caixa, cartões, orçamento e exportações.

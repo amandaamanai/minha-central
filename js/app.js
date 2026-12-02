@@ -62,8 +62,8 @@ const storage = createStorage({
 let loadMessage = 'Pronto neste navegador';
 try {
   S = storage.load();
-} catch {
-  loadMessage = 'Falha ao carregar os dados locais. Importe um backup.';
+} catch(error) {
+  loadMessage = 'Falha ao carregar os dados locais. '+error.message;
 }
 let tab = createRouter(allRoutes, next => {
   tab = next;

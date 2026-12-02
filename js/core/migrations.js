@@ -86,7 +86,11 @@ export function migrate(data) {
   if(!record({last:optDate,reminder:value=>['off','weekly','monthly'].includes(value)})(backupPrefs))throw new Error('Preferências de backup inválidas.');
   const life=data.v>=8?validateLife(data.life):defaults.life;
   const routine=data.v>=8?validateRoutine(data.routine):defaults.routine;
-  const subjects=data.subjects||[];
+  const subjects=(data.subjects||[]).map(subject=>{
+    if(data.v>=7||!subject.semesterId)return subject;
+    const {semesterId,...rest}=subject;
+    return {...rest,legacySemesterId:semesterId};
+  });
   if(!subjects.every(subject=>subject.topics.every(item=>!item.parent||subject.topics.some(parent=>parent.id===item.parent&&!parent.parent&&parent.id!==item.id)))){
     throw new Error('Hierarquia de conteúdos inválida.');
   }
@@ -94,7 +98,7 @@ export function migrate(data) {
   const previousDashboard=data.v>=7?(data.previousDashboard?normalizeDashboard(data.previousDashboard):null):
     data.dashboard?normalizeDashboard(data.dashboard):null;
   return {
-    ...defaults, ...data, v: VERSION, settings, achievementDates, work, finance, personal, academics, routine, life, previousDashboard, backupPrefs,
+    ...defaults, ...data, v: VERSION, settings, achievementDates, work, finance, personal, academics, routine, life, subjects, previousDashboard, backupPrefs,
     dashboard: data.v>=7?normalizeDashboard(data.dashboard):defaults.dashboard, sidebarCollapsed: data.sidebarCollapsed === true
   };
 }
