@@ -1,3 +1,4 @@
+import { migrateAcademics, validateAcademics } from '../modules/universidade/academic.js';
 import { validatePersonal } from '../modules/pessoal/validation.js';
 import { validateFinance } from '../modules/ganhos/validation.js';
 import { validateWork } from '../modules/meuguru/validation.js';
@@ -50,7 +51,7 @@ const validators = {
 };
 
 export function migrate(data) {
-  if (!object(data) || ![1, 2, 3, 4, 5, VERSION].includes(data.v) || !object(data.settings)) {
+  if (!object(data) || ![1, 2, 3, 4, 5, 6, VERSION].includes(data.v) || !object(data.settings)) {
     throw new Error('Formato ou versão do backup incompatível.');
   }
   const defaults = emptyState();
@@ -71,9 +72,13 @@ export function migrate(data) {
     ? Object.fromEntries(Object.entries(data.achievementDates).filter(([, timestamp]) => pos(timestamp))) : {};
   const work = data.v >= 4 || data.work !== undefined ? validateWork(data.work) : defaults.work;
   const finance = data.v >= 5 || data.finance !== undefined ? validateFinance(data.finance,work) : defaults.finance;
-  const personal = data.v === VERSION || data.personal !== undefined ? validatePersonal(data.personal,finance) : defaults.personal;
+  const personal = data.v >= 6 || data.personal !== undefined ? validatePersonal(data.personal,finance) : defaults.personal;
+  const subjects=data.subjects||[];
+  const academics=validateAcademics(data.v===VERSION?data.academics:migrateAcademics(subjects),subjects);
+  const previousDashboard=data.v===VERSION?(data.previousDashboard?normalizeDashboard(data.previousDashboard):null):
+    data.dashboard?normalizeDashboard(data.dashboard):null;
   return {
-    ...defaults, ...data, v: VERSION, settings, achievementDates, work, finance, personal,
-    dashboard: normalizeDashboard(data.dashboard), sidebarCollapsed: data.sidebarCollapsed === true
+    ...defaults, ...data, v: VERSION, settings, achievementDates, work, finance, personal, academics, previousDashboard,
+    dashboard: data.v===VERSION?normalizeDashboard(data.dashboard):defaults.dashboard, sidebarCollapsed: data.sidebarCollapsed === true
   };
 }
