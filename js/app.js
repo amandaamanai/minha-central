@@ -146,12 +146,16 @@ function leaveDemo() {
 }
 function downloadBackup() {
   try {
-    const url = URL.createObjectURL(new Blob([exportBackup(S)], { type: 'application/json' }));
+    const exported={...S,backupPrefs:{...S.backupPrefs,last:today()}};
+    const backup=exportBackup(exported,new Date().toISOString());
+    const url = URL.createObjectURL(new Blob([backup], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = 'minha-central-' + today() + '.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try{commitProfessional({backupPrefs:exported.backupPrefs});render();}
+    catch{setSync('Backup exportado. A data da exportação não foi salva.');}
   } catch (error) {
     dataError('Não foi possível exportar. ' + error.message);
   }
@@ -159,13 +163,29 @@ function downloadBackup() {
 async function chooseBackup(file) {
   if (!file) return;
   try {
-    const next = importBackup(await file.text());
-    confirmBox('Importar este backup substitui os dados atuais neste navegador. Exporte uma cópia antes se quiser guardá-los.', 'Restaurar backup', () => replaceState(next, true));
+    const raw=await file.text();
+    const next=importBackup(raw);
+    const imported=JSON.parse(raw);
+    const created=new Date(imported.backupInfo?.createdAt||'');
+    const info=[
+      'Esquema '+imported.v,
+      Number.isFinite(+created)?'Exportado em '+created.toLocaleString('pt-BR'):'',
+      next.subjects.length+' disciplinas e matérias',
+      next.work.activities.length+' atividades profissionais',
+      next.personal.entries.length+' movimentações pessoais',
+      (next.routine.events.length+next.routine.blocks.length)+' registros de agenda',
+      (next.life.workouts.length+next.life.logs.length)+' registros de vida pessoal'
+    ].filter(Boolean).join(' · ');
+    const dialog=modal('Restaurar backup', [], 'Restaurar backup', () => replaceState(next, true),
+      {text:info+'. A restauração substitui os dados atuais deste navegador.',danger:true});
+    const exportButton=document.createElement('button');
+    exportButton.type='button';exportButton.textContent='Exportar dados atuais';
+    exportButton.addEventListener('click',downloadBackup);
+    dialog?.querySelector('.row').prepend(exportButton);
   } catch (error) {
     dataError('Não foi possível importar. ' + error.message);
   }
 }
-
 /* ---------- revisão espaçada adaptativa ---------- */
 const plan = (t, s, rating) => scheduleReview(t.rev, rating, S.settings, today(), topicExam(t,s));
 function markStudied(t, s) {
@@ -192,12 +212,18 @@ function acc(list){const t=list.reduce((s,q)=>s+q.total,0),c=list.reduce((s,q)=>
 
 /* ---------- modal ---------- */
 /* ---------- ações ---------- */
-function logSession(area,sid,min,date,topic=''){if(min>0){S.sessions.push({id:uid(),date:date||today(),area,subj:sid||'',min,topic});persist()}}
-function finishPlanned(id){
-  if(!id)return;
-  const next=structuredClone(S.routine);
-  const block=next.blocks.find(item=>item.id===id);
-  if(block){block.status='Concluído';commitProfessional({routine:next});}
+function logSession(area,sid,min,date,topic='',blockId=''){
+  if(min<=0)return;
+  const session={id:uid(),date:date||today(),area,subj:sid||'',min,topic};
+  if(blockId){
+    const next=structuredClone(S.routine);
+    const block=next.blocks.find(item=>item.id===blockId);
+    if(!block||block.status!=='Pendente')return;
+    block.status='Concluído';
+    commitProfessional({routine:next,sessions:[...S.sessions,session]});
+    return;
+  }
+  S.sessions.push(session);persist();
 }
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.stop();a.close()},350)}catch(e){}}
 function startPomo(area,sid,topic='',block=''){if(P)return;const m=S.settings.focus;P={mode:'focus',area,subj:sid,topic,block,start:Date.now(),end:Date.now()+m*60000,mins:m};if(!tickId)tickId=setInterval(tick,1000);render()}
@@ -207,7 +233,8 @@ function tick(){
   if(!P||P.remaining!==undefined)return;
   if(Date.now()>=P.end){
     beep();
-    if(P.mode==='focus'){logSession(P.area,P.subj,P.mins,undefined,P.topic);finishPlanned(P.block);const m=S.settings.brk;P={mode:'break',area:P.area,subj:P.subj,start:Date.now(),end:Date.now()+m*60000,mins:m}}
+    if(P.mode==='focus'){try{logSession(P.area,P.subj,P.mins,undefined,P.topic,P.block);}
+      catch(error){P.remaining=0;render();dataError(error.message);return;}const m=S.settings.brk;P={mode:'break',area:P.area,subj:P.subj,start:Date.now(),end:Date.now()+m*60000,mins:m}}
     else P=null;
     render();return;
   }
@@ -1024,6 +1051,11 @@ document.addEventListener('change',e=>{
     return;
   }
   if(el.dataset.act==='task-toggle'){const k=S.tasks.find(x=>x.id===el.dataset.id);if(k){k.done=el.checked;if(k.status)k.status=el.checked?'Concluída':'A fazer';k.doneAt=el.checked?today():null;persist();render()}return}
+  if(el.hasAttribute('data-backup-reminder')){
+    try{commitProfessional({backupPrefs:{...S.backupPrefs,reminder:el.value}});render();}
+    catch(error){dataError(error.message);}
+    return;
+  }
   if(el.dataset.act==='edital-contest'){editalContest=el.value;render();return}
   if(el.dataset.act==='performance-range'){performanceRange[el.dataset.a]=Number(el.value);render();return}
   if(el.dataset.act==='focus-area'){focusSel={area:el.value,subj:''};render();return}

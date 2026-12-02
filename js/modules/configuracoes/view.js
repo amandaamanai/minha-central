@@ -1,4 +1,6 @@
-import { esc } from '../../core/utils.js';
+import { esc, today, fmtFull, diff } from '../../core/utils.js';
+
+import { VERSION } from '../../core/state.js';
 
 export function createView({ state, isDemo }) {
   function vSet(){
@@ -11,6 +13,12 @@ export function createView({ state, isDemo }) {
     ${backupView()}</div>`;
 
   }
-  const backupView = () => isDemo() ? '<div class="card"><p>A demonstração é temporária.</p><button data-act="leave-demo">Remover exemplos e voltar aos meus dados</button></div>' : `<div class="card"><h2>Dados</h2><div class="row" style="margin-top:10px"><button data-act="backup-export">Exportar backup</button><button data-act="backup-import">Importar backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden><button data-act="demo">Carregar dados de exemplo</button><button class="danger" data-act="reset">Apagar dados acadêmicos</button></div><p class="hint">Os exemplos abrem em uma sessão temporária separada dos seus registros.</p></div>`;
+  const backupDetails=()=>{
+    const prefs=state().backupPrefs, limit=prefs.reminder==='weekly'?7:30;
+    return `<p>Esquema ${VERSION} · Último backup: ${prefs.last?fmtFull(prefs.last):'nenhum registrado'}</p>
+      <label>Lembrete interno <select data-backup-reminder>${[['off','Desativado'],['weekly','Semanal'],['monthly','Mensal']].map(([value,label])=>`<option value="${value}"${prefs.reminder===value?' selected':''}>${label}</option>`).join('')}</select></label>
+      ${prefs.reminder!=='off'&&(!prefs.last||diff(today(),prefs.last)>=limit)?'<p class="pf-warning">Exporte uma cópia atualizada dos dados.</p>':''}`;
+  };
+  const backupView = () => isDemo() ? '<div class="card"><p>A demonstração é temporária.</p><button data-act="leave-demo">Remover exemplos e voltar aos meus dados</button></div>' : `<div class="card"><h2>Dados</h2>${backupDetails()}<div class="row" style="margin-top:10px"><button data-act="backup-export">Exportar backup</button><button data-act="backup-import">Importar backup</button><input id="backup-file" type="file" accept=".json,application/json" hidden><button data-act="demo">Carregar dados de exemplo</button><button class="danger" data-act="reset">Apagar dados acadêmicos</button></div><p class="hint">Os exemplos abrem em uma sessão temporária separada dos seus registros.</p></div>`;
   return { vSet, backupView };
 }

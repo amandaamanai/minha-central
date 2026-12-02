@@ -10,7 +10,7 @@ export const collections = ['subjects', 'tasks', 'sessions', 'questions', 'error
 
 export function emptyState() {
   return {
-    v: VERSION, academics: emptyAcademics(), routine: emptyRoutine(), life: emptyLife(), previousDashboard: null, personal: emptyPersonal(), finance: emptyFinance(), work: emptyWork(), dashboard: defaultDashboard(), sidebarCollapsed: false, achievementDates: {}, demo: false, cycleStart: '',
+    v: VERSION, academics: emptyAcademics(), routine: emptyRoutine(), life: emptyLife(), previousDashboard: null, personal: emptyPersonal(), finance: emptyFinance(), work: emptyWork(), dashboard: defaultDashboard(), sidebarCollapsed: false, achievementDates: {}, demo: false, cycleStart: '', backupPrefs: {last:'', reminder:'off'},
     settings: { displayName: '', uniGoal: 120, conGoal: 180, focus: 25, brk: 5, i1: 1, i2: 3, maxI: 120, conName: 'Concurso', conDate: '', cycleMin: 600 },
     subjects: [], tasks: [], sessions: [], questions: [], errors: [], mocks: []
   };

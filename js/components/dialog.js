@@ -23,6 +23,7 @@ function modal(title,fields,label,onSubmit,opt){
   };
   document.body.appendChild(ov);
   const first=ov.querySelector('input,select,textarea');(first||ov.querySelector('button.pri,button.danger')).focus();
+  return ov;
 }
 const confirmBox=(msg,label,cb)=>modal('Confirmar',[],label,cb,{text:msg,danger:true});
 

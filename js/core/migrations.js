@@ -80,6 +80,8 @@ export function migrate(data) {
   const work = data.v >= 4 || data.work !== undefined ? validateWork(data.work) : defaults.work;
   const finance = data.v >= 5 || data.finance !== undefined ? validateFinance(data.finance,work) : defaults.finance;
   const personal = data.v >= 6 || data.personal !== undefined ? validatePersonal(data.personal,finance) : defaults.personal;
+  const backupPrefs=data.backupPrefs??defaults.backupPrefs;
+  if(!record({last:optDate,reminder:value=>['off','weekly','monthly'].includes(value)})(backupPrefs))throw new Error('Preferências de backup inválidas.');
   const life=data.v>=8?validateLife(data.life):defaults.life;
   const routine=data.v>=8?validateRoutine(data.routine):defaults.routine;
   const subjects=data.subjects||[];
@@ -90,7 +92,7 @@ export function migrate(data) {
   const previousDashboard=data.v>=7?(data.previousDashboard?normalizeDashboard(data.previousDashboard):null):
     data.dashboard?normalizeDashboard(data.dashboard):null;
   return {
-    ...defaults, ...data, v: VERSION, settings, achievementDates, work, finance, personal, academics, routine, life, previousDashboard,
+    ...defaults, ...data, v: VERSION, settings, achievementDates, work, finance, personal, academics, routine, life, previousDashboard, backupPrefs,
     dashboard: data.v>=7?normalizeDashboard(data.dashboard):defaults.dashboard, sidebarCollapsed: data.sidebarCollapsed === true
   };
 }
