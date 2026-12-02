@@ -56,7 +56,11 @@ export function validateAcademics(data,subjects) {
     item.topics.every(topic=>subjects.find(subject=>subject.id===item.subject).topics.some(value=>value.id===topic))));
   if(data.cycle!==undefined){
     check(record(data.cycle,{adaptive:value=>typeof value==='boolean',members:value=>Array.isArray(value)&&value.every(id),
-      excluded:value=>Array.isArray(value)&&value.every(id),rounds:value=>Array.isArray(value)&&value.every(round=>
+      excluded:value=>Array.isArray(value)&&value.every(id), priority:value=>value===undefined||value===''||id(value),
+      days:value=>value===undefined||Array.isArray(value)&&value.every(day=>Number.isInteger(day)&&day>=0&&day<=6),
+      minSession:value=>value===undefined||Number.isInteger(value)&&value>0,
+      maxSession:value=>value===undefined||Number.isInteger(value)&&value>=data.cycle.minSession,
+      rounds:value=>Array.isArray(value)&&value.every(round=>
         record(round,{start:validDay,end:validDay,subjects:items=>Array.isArray(items)&&items.every(item=>record(item,{id,name:text,target:number,done:number}))}))}));
   }
   check(data.attendance.every(item=>item.present<=item.duration));

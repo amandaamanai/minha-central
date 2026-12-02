@@ -31,7 +31,7 @@ const url = value => {
 const mark = optional(record({ kind: k => ['video', 'page', 'list'].includes(k), at: int, total: pos }));
 const review = nullable(record({ n: int, ease: num, interval: int, next: nullable(date) }));
 const topic = record({
-  id, name: str, url: optional(url), studied: nullable(date), rev: review, weight, mark,
+  id, name: str, url: optional(url), studied: nullable(date), rev: review, weight, mark, estimate:optional(pos),
   revs: optional(array(record({ date, r: rating => int(rating) && rating <= 3 })))
 });
 const grade = record({ id, name: str, weight: n => num(n) && n >= 1, score: nullable(finite) });
@@ -41,14 +41,18 @@ const subject = record({
   exam: optional(optDate), semesterId: optional(id), grades: optional(array(grade)), absences: optional(int), absLimit: optional(int), avgMin: optional(num)
 });
 const score = { id, date, total: pos, correct: int, banca: optional(str) };
+const decimalInput = value => str(value)&&(value===''||num(Number(value)));
+const subjectScore = record({subject:id,total:pos,correct:int});
 const validators = {
   subjects: subject,
   tasks: record({ id, area, title: str, due: date, done: bool, subj: str, notes: optional(str), period, doneAt: nullable(date), mark, time: optional(value=>value===''||/^([01]\d|2[0-3]):[0-5]\d$/.test(value)),
     status:optional(value=>['A fazer','Fazendo','Concluída','Entregue','Cancelada'].includes(value)), requested:optional(optDate) }),
-  sessions: record({ id, area, date, subj: str, min: pos }),
-  questions: value => record({ ...score, area, subj: id })(value) && value.correct <= value.total,
-  errors: record({ id, area, date, subj: str, what: str, why: str, resolved: bool, topic: optional(str), fix: optional(str) }),
-  mocks: value => record({ ...score, name: str, minutes: int, limit: int })(value) && value.correct <= value.total
+  sessions: record({ id, area, date, subj: str, min: pos, topic:optional(str) }),
+  questions: value => record({ ...score, area, subj: id, topic:optional(str), source:optional(str), time:optional(num), notes:optional(str) })(value) && value.correct <= value.total,
+  errors: record({ id, area, date, subj: str, what: str, why: str, resolved: bool, topic: optional(str), fix: optional(str), explanation:optional(str), board:optional(str), link:optional(url), review:optional(optDate) }),
+  mocks: value => record({ ...score, name: str, minutes: int, limit: int, blank:optional(int), breakdown:optional(array(subjectScore)),
+      correctPoints:optional(decimalInput),penalty:optional(decimalInput),notes:optional(str),rule:optional(str),contest:optional(str),score:optional(str) })(value)
+    && value.correct+(value.blank||0)<=value.total && (value.breakdown||[]).every(item=>item.correct<=item.total)
 };
 
 export function migrate(data) {
