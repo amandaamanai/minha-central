@@ -1,5 +1,5 @@
 const prefix = 'minha-central:' + self.registration.scope + ':';
-const cacheName = prefix + '8';
+const cacheName = prefix + '9';
 const assets = [
   './', './index.html', './manifest.webmanifest',
   './assets/icons/central.svg', './assets/icons/central-192.png', './assets/icons/central-512.png',
@@ -8,6 +8,7 @@ const assets = [
   './js/app.js', './js/core/utils.js', './js/core/router.js', './js/core/state.js',
   './js/core/storage.js', './js/core/migrations.js', './js/components/icons.js', './js/components/dialog.js',
   './js/modules/concurso/cycle.js', './js/modules/revisoes/schedule.js',
+  './js/modules/universidade/academic.js', './js/modules/universidade/pages.js', './css/academico.css',
   './js/modules/universidade/planning.js', './js/modules/universidade/records.js',
   './js/modules/calendario/view.js', './js/modules/progresso/view.js',
   './js/modules/conquistas/view.js', './js/modules/configuracoes/view.js',

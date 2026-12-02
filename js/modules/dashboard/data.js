@@ -19,10 +19,10 @@ export function academicEvents(state, nextReview) {
   return [
     ...state.tasks.map(k => ({
       id: k.id, kind: 'task', area: k.area, date: k.due, title: k.title, k,
-      s: subjects.get(k.subj), period: k.period || subjects.get(k.subj)?.period, done: k.done
+      s: subjects.get(k.subj), time:k.time, period: k.time ? (k.time<'12:00'?'manha':k.time<'18:00'?'tarde':'noite') : k.period || subjects.get(k.subj)?.period, done: k.done
     })),
     ...state.subjects.flatMap(s => [
-      ...(s.exam ? [{ id: 'exam-' + s.id, kind: 'exam', area: s.area, date: s.exam, title: 'Prova de ' + s.name, s }] : []),
+      ...(s.exam && (s.area!=='uni'||!state.academics) ? [{ id: 'exam-' + s.id, kind: 'exam', area: s.area, date: s.exam, title: 'Prova de ' + s.name, s }] : []),
       ...s.topics.flatMap(t => {
         const date = nextReview(t, s);
         return date ? [{ id: t.id, kind: 'rev', area: s.area, date, title: t.name, s, t, period: s.period,

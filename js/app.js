@@ -1,3 +1,5 @@
+import { academicAgenda, nextExam, migrateAcademics, classesBetween } from './modules/universidade/academic.js';
+import { academicRoutes, createAcademic } from './modules/universidade/pages.js';
 import { createPersonal, personalRoutes } from './modules/pessoal/controller.js';
 import { personalEvents } from './modules/pessoal/report.js';
 import { syncReceipts } from './modules/pessoal/model.js';
@@ -75,7 +77,7 @@ const tw=t=>t.weight||3, sw=s=>s.weight||3;
 
 const areaName=a=>a==='personal-finance'?'Finanças pessoais':a==='finance-work'?'Ganhos profissionais':a==='work'?'MeuGuru':a==='uni'?'Universidade':(S.settings.conName||'Concurso');
 const subj=id=>S.subjects.find(s=>s.id===id);
-const examOf=s=>s?(s.exam||(s.area==='con'&&S.settings.conDate)||''):'';
+const examOf=s=>s?(s.area==='uni'?nextExam(S.academics,s):s.exam||S.settings.conDate||''):'';
 const topicsAll=()=>S.subjects.flatMap(s=>s.topics.map(t=>({t,s})));
 
 /* ---------- persistência ---------- */
@@ -184,19 +186,19 @@ function startPomo(area,sid){if(P)return;const m=S.settings.focus;P={mode:'focus
 function tick(){
   if(!P&&!M){clearInterval(tickId);tickId=null;return}
   if(M){const sc=Math.floor((Date.now()-M.start)/1000),tt=pad(Math.floor(sc/60))+':'+pad(sc%60);document.querySelectorAll('[data-mclock]').forEach(e=>e.textContent=tt)}
-  if(!P)return;
+  if(!P||P.remaining!==undefined)return;
   if(Date.now()>=P.end){
     beep();
     if(P.mode==='focus'){logSession(P.area,P.subj,P.mins);const m=S.settings.brk;P={mode:'break',area:P.area,subj:P.subj,start:Date.now(),end:Date.now()+m*60000,mins:m}}
     else P=null;
     render();return;
   }
-  const left=Math.max(0,Math.ceil((P.end-Date.now())/1000)),t=pad(Math.floor(left/60))+':'+pad(left%60);
+  const left=Math.max(0,Math.ceil((P.remaining??(P.end-Date.now()))/1000)),t=pad(Math.floor(left/60))+':'+pad(left%60);
   document.querySelectorAll('[data-clock]').forEach(e=>e.textContent=t);
   document.title=(P.mode==='focus'?'Foco ':'Pausa ')+t+' · Minha Central';
 }
 function stopPomo(){
-  if(P&&P.mode==='focus'){const el=Math.floor((Date.now()-P.start)/60000);if(el>=1)logSession(P.area,P.subj,el)}
+  if(P&&P.mode==='focus'){const el=Math.min(P.mins,Math.floor((P.mins*60000-(P.remaining??Math.max(0,P.end-Date.now())))/60000));if(el>=1)logSession(P.area,P.subj,el)}
   P=null;document.title='Minha Central';render();
 }
 
@@ -205,9 +207,22 @@ function subjectForm(area,s){
     {name:'name',label:'Nome',value:s?s.name:'',required:true,ph:area==='uni'?'Ex.: Cálculo II':'Ex.: Direito Constitucional'},
     {name:'color',label:'Cor',type:'select',value:s?s.color:COLORS[S.subjects.filter(x=>x.area===area).length%COLORS.length][0],options:COLORS},
     {name:'period',label:'Período preferido para estudar',type:'select',value:s?(s.period||'tarde'):'tarde',options:PERIODS},
-    {name:'exam',label:area==='uni'?'Data da prova (opcional)':'Data da prova desta matéria (opcional)',type:'date',value:s?s.exam:'',hint:area==='con'?'Deixe vazio enquanto não houver edital.':'As revisões passam a terminar antes desta data.'},
+    ...(area==='uni'?[{name:'semester',label:'Semestre',type:'select',value:s?.semesterId||S.academics.active,options:[['','Sem semestre'],...S.academics.semesters.map(item=>[item.id,item.name])]}]:
+      [{name:'exam',label:'Data da prova desta matéria (opcional)',type:'date',value:s?.exam,hint:'Deixe vazio enquanto não houver edital.'}]),
     ...(area==='con'?[{name:'weight',label:'Peso no edital (1 a 5)',type:'select',value:s?sw(s):3,options:[1,2,3,4,5].map(n=>[n,String(n)])}]:[])
-  ],'Salvar',v=>{const w=+v.weight||3;if(s){Object.assign(s,{name:v.name,color:v.color,exam:v.exam,period:v.period});if(area==='con')s.weight=w}else{S.subjects.push({id:uid(),area,name:v.name,color:v.color,exam:v.exam,period:v.period,weight:w,topics:[],links:[]})}persist();render()});
+  ],'Salvar',v=>{
+    const apply=()=>{
+      const target=s||{id:uid(),area,topics:[],links:[]};
+      Object.assign(target,{name:v.name,color:v.color,period:v.period});
+      if(area==='con')Object.assign(target,{exam:v.exam,weight:Number(v.weight)||3});
+      else if(v.semester)target.semesterId=v.semester;
+      else delete target.semesterId;
+      if(!s)S.subjects.push(target);
+      persist();render();
+    };
+    if(s?.semesterId&&s.semesterId!==v.semester)confirmBox('Transferir disciplina preservando o histórico?', 'Transferir',apply);
+    else apply();
+  });
 }
 function timeForm(area,sid){
   const opts=S.subjects.filter(s=>s.area===area).map(s=>[s.id,s.name]);
@@ -235,8 +250,27 @@ function taskForm(area,tk){
     {name:'subj',label:area==='uni'?'Disciplina':'Matéria',type:'select',value:tk?tk.subj:'',options:[['','Nenhuma'],...subs.map(s=>[s.id,s.name])]},
     {name:'due',label:'Prazo',type:'date',required:true,value:tk?tk.due:addDays(today(),7)},
     {name:'period',label:'Período do dia',type:'select',value:tk?(tk.period||''):'',options:[['','Padrão da disciplina'],...PERIODS]},
+    {name:'time',label:'Hora do prazo (opcional)',type:'time',value:tk?.time},
+    ...(area==='uni'?[{name:'type',label:'Tipo',type:'select',value:tk?.type,options:['Lista de exercícios','Relatório','Trabalho','Seminário','Projeto','Aula prática','Pesquisa','Atividade avaliativa','Outros'].map(x=>[x,x])},
+      {name:'requested',label:'Solicitada em',type:'date',value:tk?.requested},
+      {name:'status',label:'Status',type:'select',value:tk?.status||(tk?.done?'Concluída':'A fazer'),options:['A fazer','Fazendo','Concluída','Entregue','Cancelada'].map(x=>[x,x])},
+      {name:'priority',label:'Prioridade',type:'select',value:tk?.priority,options:['Normal','Alta','Baixa'].map(x=>[x,x])},
+      {name:'estimate',label:'Tempo estimado (min)',type:'number',min:0,value:tk?.estimate},
+      {name:'spent',label:'Tempo efetivo (min)',type:'number',min:0,value:tk?.spent},
+      {name:'score',label:'Nota ou valor',value:tk?.score},
+      {name:'checklist',label:'Checklist (um item por linha)',type:'textarea',value:tk?.checklist},
+      {name:'materials',label:'Links e materiais',type:'textarea',value:tk?.materials}]:[]),
     {name:'notes',label:'Observações do professor (opcional)',type:'textarea',value:tk?tk.notes:''}
-  ],'Salvar',v=>{if(tk)Object.assign(tk,{title:v.title,subj:v.subj,due:v.due,notes:v.notes,period:v.period});else S.tasks.push({id:uid(),area,subj:v.subj,title:v.title,due:v.due,notes:v.notes,period:v.period,done:false});persist();render()});
+  ],'Salvar',v=>{
+    const target=tk||{id:uid(),area,done:false};
+    Object.assign(target,v);
+    if(v.status){
+      target.done=['Concluída','Entregue','Cancelada'].includes(v.status);
+      target.doneAt=target.done?(target.doneAt||today()):null;
+    }
+    if(!tk)S.tasks.push(target);
+    persist();render();
+  });
 }
 function topicsForm(sid){
   modal('Adicionar conteúdos',[{name:'list',label:'Um conteúdo por linha',type:'textarea',required:true,ph:'Limites\nDerivadas\nIntegrais',hint:'Dá para colar o programa ou o edital inteiro de uma vez.'}],'Adicionar',v=>{
@@ -268,7 +302,12 @@ function cycleData() {
   });
 }
 const nextCycle = () => cycleData().filter(row => row.left > 0).sort((a, b) => b.left - a.left)[0] || null;
-const planMap = () => distributeTopics(S.subjects, today());
+const planMap = () => {
+  const date=today();
+  const subjects=academics.selected().map(s=>({...s,exam:examOf(s)}));
+  const end=subjects.map(s=>s.exam).sort().at(-1)||date;
+  return distributeTopics(subjects,date,{limit:S.settings.uniGoal,lessons:classesBetween(S,date,end)});
+};
 
 function startMock(){M={start:Date.now()};if(!tickId)tickId=setInterval(tick,1000);render()}
 function endMock(){const mins=Math.max(1,Math.round((Date.now()-M.start)/60000));M=null;render();mockForm(null,mins)}
@@ -307,11 +346,11 @@ function reviewNow(preferred){
   show();
 }
 function vPlan(){
-  const subs=S.subjects.filter(s=>s.area==='uni'&&s.exam&&s.exam>today()).sort((a,b)=>a.exam.localeCompare(b.exam));
-  if(!subs.length)return '<div class="empty"><h3>Nenhuma prova com data</h3><p>Informe a data da prova em cada disciplina e o app distribui os conteúdos que faltam nos dias disponíveis.</p></div>';
+  const subs=academics.selected().map(s=>({...s,exam:examOf(s)})).filter(s=>s.exam&&s.exam>today()).sort((a,b)=>a.exam.localeCompare(b.exam));
+  if(!subs.length)return '<div class="empty"><h3>Nenhuma prova com data</h3><p>Cadastre avaliações na página Provas e o app distribui os conteúdos que faltam nos dias disponíveis.</p></div>';
   const pm=planMap(),days=[];for(let i=0;i<7;i++)days.push(addDays(today(),i));
   return `<div class="grid" style="margin-bottom:16px">${subs.map(s=>{const pend=s.topics.filter(t=>!t.studied).length,d=studyDays(s.exam,today());return `<div class="card" style="border-left:6px solid ${esc(s.color)}"><h3>${esc(s.name)}</h3><p class="small muted">Prova ${fmtFull(s.exam)} (${rel(s.exam)})</p><p style="margin-top:8px">${pend?`<b>${pend}</b> conteúdo${pend>1?'s':''} para estudar em <b>${d}</b> dia${d>1?'s':''}, cerca de <b>${(pend/d).toFixed(1).replace('.',',')}</b> por dia. ${diff(s.exam,today())>2?'Os 2 últimos dias ficam livres para revisão geral.':''}`:'Todos os conteúdos já foram estudados. Foque nas revisões.'}</p></div>`}).join('')}</div>
-  <div class="card"><h2>Próximos 7 dias</h2>${days.map(d=>{const l=pm[d]||[];return `<div class="item"><div class="t"><b>${fmt(d)}</b> <span class="muted small">${d===today()?'hoje':parse(d).toLocaleDateString('pt-BR',{weekday:'long'})}</span>${l.length?l.map(x=>`<div class="small"><span class="dot" style="background:${esc(x.s.color)}"></span>${esc(x.t.name)} <span class="muted">· ${esc(x.s.name)}</span></div>`).join(''):'<div class="small muted">Nada planejado</div>'}</div></div>`}).join('')}</div>`;
+  <div class="card"><h2>Próximos 7 dias</h2>${pm.overload?'<p class="pf-warning">Tempo insuficiente para ' + pm.overload + ' conteúdo(s) antes da prova.</p>':''}${days.map(d=>{const l=pm[d]||[];return `<div class="item"><div class="t"><b>${fmt(d)}</b> <span class="muted small">${d===today()?'hoje':parse(d).toLocaleDateString('pt-BR',{weekday:'long'})}</span>${l.length?l.map(x=>`<div class="small"><span class="dot" style="background:${esc(x.s.color)}"></span>${esc(x.t.name)} <span class="muted">· ${esc(x.s.name)}</span></div>`).join(''):'<div class="small muted">Nada planejado</div>'}</div></div>`}).join('')}</div>`;
 }
 function vEdital(){
   const subs=S.subjects.filter(s=>s.area==='con');
@@ -447,7 +486,7 @@ function reviewRow(x){
 }
 function focusCard(){
   if(P){
-    const left=Math.max(0,Math.ceil((P.end-Date.now())/1000)),s=subj(P.subj);
+    const left=Math.max(0,Math.ceil((P.remaining??(P.end-Date.now()))/1000)),s=subj(P.subj);
     return `<div class="card"><h2>${P.mode==='focus'?'Foco em andamento':'Pausa'}</h2><div class="big" style="font-size:2.6rem;margin:6px 0" data-clock>${pad(Math.floor(left/60))}:${pad(left%60)}</div><p class="muted small">${esc(areaName(P.area))}${s?' · '+esc(s.name):''}</p><div class="row" style="margin-top:10px"><button class="pri" data-act="pomo-stop">${P.mode==='focus'?'Encerrar e registrar o tempo':'Pular pausa'}</button></div></div>`;
   }
   const subs=S.subjects.filter(s=>s.area===focusSel.area);
@@ -459,12 +498,12 @@ function focusCard(){
 function taskRow(k,showArea){
   const s=subj(k.subj),n=diff(k.due,today()),col=s?s.color:'#7C8798',pn=(PERIODS.find(p=>p[0]===k.period)||[])[1];
   const tag=k.done?'<span class="tag">feita</span>':n<0?`<span class="tag warn">atrasada ${-n}d</span>`:n<=2?`<span class="tag gold">${rel(k.due)}</span>`:`<span class="tag">${fmt(k.due)}</span>`;
-  return `<div class="item"><div class="t"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:0"><input type="checkbox" style="margin-top:5px" data-act="task-toggle" data-id="${k.id}"${k.done?' checked':''}><span><b${k.done?' style="text-decoration:line-through;color:var(--muted)"':''}>${esc(k.title)}</b><span class="small muted" style="display:block">${s?`<span class="dot" style="background:${esc(col)}"></span>${esc(s.name)} · `:''}${showArea?esc(areaName(k.area))+' · ':''}entrega ${fmtFull(k.due)}${pn?' · '+pn:''}${k.notes?' · '+esc(k.notes):''}</span>${markBar(k.mark,col)}</span></label></div><div class="row">${tag}<button class="sm ghost" data-act="mark" data-id="${k.id}">Onde parei</button><button class="sm ghost" data-act="task-edit" data-id="${k.id}" data-a="${k.area}">Editar</button><button class="sm ghost danger" data-act="task-del" data-id="${k.id}">Excluir</button></div></div>`;
+  return `<div class="item"><div class="t"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:0"><input type="checkbox" style="margin-top:5px" data-act="task-toggle" data-id="${k.id}"${k.done?' checked':''}><span><b${k.done?' style="text-decoration:line-through;color:var(--muted)"':''}>${esc(k.title)}</b><span class="small muted" style="display:block">${s?`<span class="dot" style="background:${esc(col)}"></span>${esc(s.name)} · `:''}${showArea?esc(areaName(k.area))+' · ':''}entrega ${fmtFull(k.due)}${k.time?' · '+esc(k.time):''}${k.status?' · '+esc(k.status):''}${pn?' · '+pn:''}${k.notes?' · '+esc(k.notes):''}</span>${markBar(k.mark,col)}</span></label></div><div class="row">${tag}<button class="sm ghost" data-act="mark" data-id="${k.id}">Onde parei</button><button class="sm ghost" data-act="task-edit" data-id="${k.id}" data-a="${k.area}">Editar</button><button class="sm ghost danger" data-act="task-del" data-id="${k.id}">Excluir</button></div></div>`;
 }
 function todayItems(date, plans, reviews) {
   const period = subject => subject?.period || '';
   const items = reviews.map(({ t, s }) => ({
-    kind: 'rev', id: t.id, t, s, title: t.name, date: nextReview(t, s), period: period(s), due: true
+    kind: 'rev', id: t.id, t, s, title: t.name, date: nextReview(t, s), period: period(s), due: true, area:s.area
   }));
   for (const { t, s } of topicsAll()) {
     if (t.revs?.some(review => review.date === date)) items.push({ kind: 'rev', id: t.id, t, s, title: t.name, period: period(s), done: true });
@@ -479,7 +518,7 @@ function todayItems(date, plans, reviews) {
   for (const k of S.tasks) {
     if ((k.done && k.doneAt === date) || (!k.done && k.due <= date)) {
       const s = subj(k.subj);
-      items.push({ kind: 'task', id: k.id, k, s, title: k.title, date: k.due, period: k.period || period(s), done: k.done });
+      items.push({ kind: 'task', id: k.id, k, s, area:k.area, title: k.title, date: k.due, time:k.time, period:k.time?(k.time<'12:00'?'manha':k.time<'18:00'?'tarde':'noite'):k.period || period(s), done: k.done });
     }
   }
   return items;
@@ -487,7 +526,7 @@ function todayItems(date, plans, reviews) {
 
 function agendaRow(item) {
   const col = item.area === 'work' ? '#6C4187' : item.s?.color || '#386075';
-  const glyph = { rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', 'personal-finance':'wallet', work:'briefcase', correction:'repeat' }[item.kind];
+  const glyph = { lesson:'cal', manual:'cal', session:'clock', mock:'file', rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', 'personal-finance':'wallet', work:'briefcase', correction:'repeat' }[item.kind];
   let action = '';
   if (item.kind === 'personal-finance') action = `<button type="button" class="sm" data-pf="calendar-link" data-id="${item.date}">Ver calendário pessoal</button>`;
   else if (item.kind === 'finance') action = `<button type="button" class="sm" data-fin="calendar-link" data-id="${item.date}">Ver calendário financeiro</button>`;
@@ -500,7 +539,7 @@ function agendaRow(item) {
   }
   const mark = item.k?.mark || item.t?.mark;
   const markButton = !item.done && (item.t || item.k) ? `<button class="sm ghost" data-act="mark" data-id="${item.id}">Onde parei</button>` : '';
-  return `<div class="ti${item.done ? ' done' : ''}"><span class="bub" style="background:${tint(col)};color:${esc(col)}">${icon(glyph,18)}</span><div class="t"><b>${esc(item.title)}</b><div class="small muted">${esc([eventDetails(item), item.detail].filter(Boolean).join(' · '))}</div>${markBar(mark,col)}</div><div class="row">${markButton}${action}</div></div>`;
+  return `<div class="ti${item.done ? ' done' : ''}"><span class="bub" style="background:${tint(col)};color:${esc(col)}">${icon(glyph||'cal',18)}</span><div class="t"><b>${esc(item.title)}</b><div class="small muted">${esc([eventDetails(item), item.detail].filter(Boolean).join(' · '))}</div>${markBar(mark,col)}</div><div class="row">${markButton}${action}</div></div>`;
 }
 
 function periodBlocks(items) {
@@ -538,9 +577,9 @@ function vArea(a, panel = 'main'){
   return nv+body;
 }
 function vAreaMain(a){
-  const subs=S.subjects.filter(s=>s.area===a),tasks=S.tasks.filter(k=>k.area===a).sort((x,y)=>(x.done-y.done)||x.due.localeCompare(y.due));
+  const subs=a==='uni'?academics.selected():S.subjects.filter(s=>s.area===a),tasks=S.tasks.filter(k=>k.area===a).sort((x,y)=>(x.done-y.done)||x.due.localeCompare(y.due));
   const W=a==='uni'?'disciplina':'matéria';
-  let h=`<div class="grid" style="margin-bottom:16px;align-items:start">${goalCard(a)}`;
+  let h=(a==='uni'?academics.semesterSelect():'')+`<div class="grid" style="margin-bottom:16px;align-items:start">${goalCard(a)}`;
   if(a==='con'){
     const d=S.settings.conDate;
     h+=`<div class="card con"><h2>Situação do edital</h2><p style="margin:8px 0 12px">${d?`Prova marcada para <b>${fmtFull(d)}</b> (${rel(d)}). As revisões passam a terminar antes dessa data.`:'Edital ainda não saiu. Seguindo no modo pré-edital: sem data, com revisões espaçadas normais.'}</p><div class="row"><button class="sm" data-act="con-date">${d?'Alterar data':'Informar data da prova'}</button>${d?'<button class="sm ghost" data-act="con-nodate">Voltar para sem data</button>':''}</div></div>`;
@@ -578,10 +617,13 @@ function vSubject(s){
   <div class="row" style="margin-bottom:16px"><button class="${s.area}" data-act="topics-add" data-id="${s.id}">Adicionar conteúdos</button><button data-act="log-time" data-a="${s.area}" data-id="${s.id}">Registrar tempo</button><button data-act="log-q" data-a="${s.area}" data-id="${s.id}">Registrar questões</button><button data-act="link-add" data-id="${s.id}">Adicionar link</button></div>
   <div class="grid" style="align-items:start"><div class="card" style="grid-column:1/-1"><h2>Conteúdos</h2>${n?s.topics.map(t=>topicRow(s,t)).join(''):'<p class="muted" style="margin-top:10px">Nenhum conteúdo ainda. Use "Adicionar conteúdos" e cole uma lista com um item por linha.</p>'}</div>
   <div class="card" style="grid-column:1/-1"><h2>Videoaulas e links</h2>${s.links.length?s.links.map(l=>`<div class="item"><div class="t"><span class="tag">${esc(l.kind)}</span> <a href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.title)}</a><div class="small muted" style="overflow-wrap:anywhere">${esc(l.url)}</div></div><button class="sm ghost danger" data-act="link-del" data-id="${s.id}" data-x="${l.id}">Remover</button></div>`).join(''):'<p class="muted" style="margin-top:10px">Guarde aqui as playlists, PDFs e sites desta matéria.</p>'}</div></div>`;
-  return h;
+  return h + academics.subjectPanel(s);
 }
 const state = () => S;
-const events = () => [...academicEvents(S, nextReview), ...workEvents(S.work), ...financeAgenda(S.work,S.finance), ...personalEvents(S.personal)];
+const events = () => {
+  const [from,to]=[dashboardDate,calSel,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);
+  return [...academicEvents(S, nextReview), ...academicAgenda(S,addDays(from,-35),addDays(to,35)), ...workEvents(S.work), ...financeAgenda(S.work,S.finance), ...personalEvents(S.personal)];
+};
 function commitProfessional(patch) {
   const next = { ...S, ...patch };
   if (patch.finance) {
@@ -602,6 +644,7 @@ function commitProfessional(patch) {
     throw error;
   }
 }
+const academics=createAcademic({state,render,confirm:confirmBox,update:mutate=>{const next=structuredClone(S.academics);const subjects=structuredClone(S.subjects);mutate({academics:next,subjects});commitProfessional({academics:next,subjects});render();}});
 const professional = createWork({ state, route: () => tab, render, commit: work => commitProfessional({work}) });
 const personalFinance = createPersonal({state,render,commit:commitProfessional});
 const financial = createFinance({ state, render, commit: commitProfessional, refresh: professional.refreshDetails });
@@ -622,6 +665,7 @@ const studyLinks = {
   con: { main: 'concurso', edital: 'edital', ciclo: 'ciclo', mock: 'simulados', err: 'erros-concurso' }
 };
 const routes = {
+  ...Object.fromEntries(Object.keys(academicRoutes).map(id=>[id,()=>academics.view(id)])),
   hoje: vHoje, universidade: () => vArea('uni', 'main'), concurso: () => vArea('con', 'main'),
   calendario: () => vCal({ calY,calM,calSel }), ganhos: financial.view, progresso: vProg, conquistas: vConq,
   extras: vExtras, guia: vGuia, ajustes: vSet, backup: backupView,
@@ -657,8 +701,8 @@ function render(){
   $app.innerHTML = (personalRoutes.includes(tab) ? personalFinance.view(tab) : workRoutes.includes(tab) ? professional.view(tab) : routes[tab]?.()) ?? (study ? vArea(...study) : future ? futureView(future, title) : navigationDirectory(tab));
   if(M){const sc=Math.floor((Date.now()-M.start)/1000);$mini.innerHTML=`<div class="mini"><span>Simulado <b data-mclock>${pad(Math.floor(sc/60))}:${pad(sc%60)}</b></span><button data-act="mock-end">Finalizar</button></div>`}
   else if(P){
-    const left=Math.max(0,Math.ceil((P.end-Date.now())/1000));
-    $mini.innerHTML=$app.querySelector('[data-clock]')?'':`<div class="mini"><span>${P.mode==='focus'?'Foco':'Pausa'} <b data-clock>${pad(Math.floor(left/60))}:${pad(left%60)}</b></span><button data-act="pomo-stop">${P.mode==='focus'?'Encerrar':'Pular'}</button></div>`;
+    const left=Math.max(0,Math.ceil((P.remaining??(P.end-Date.now()))/1000));
+    $mini.innerHTML=$app.querySelector('[data-clock]')?'':`<div class="mini"><span>${P.mode==='focus'?'Foco':'Pausa'} <b data-clock>${pad(Math.floor(left/60))}:${pad(left%60)}</b></span><button data-act="pomo-pause">${P.remaining===undefined?'Pausar':'Continuar'}</button><button data-act="pomo-stop">${P.mode==='focus'?'Encerrar':'Pular'}</button></div>`;
   }else $mini.innerHTML='';
 }
 
@@ -719,7 +763,11 @@ document.addEventListener('click',e=>{
     case 'back':selSubj=null;render();break;
     case 'add-subj':subjectForm(ar);break;
     case 'subj-edit':{const s=subj(id);subjectForm(s.area,s);break}
-    case 'subj-del':{const s=subj(id);confirmBox('Excluir "'+s.name+'" com todos os conteúdos e links? Os tempos registrados continuam no histórico.','Excluir',()=>{S.subjects=S.subjects.filter(x=>x.id!==id);S.tasks.forEach(k=>{if(k.subj===id)k.subj=''});selSubj=null;persist();render()});break}
+    case 'subj-del':{const s=subj(id);confirmBox('Excluir "'+s.name+'" com todos os conteúdos e links? Os tempos registrados continuam no histórico.','Excluir',()=>{S.subjects=S.subjects.filter(x=>x.id!==id);const lessons=S.academics.lessons.filter(item=>item.subject===id).map(item=>item.id);
+      for(const key of ['assessments','attendance','lessons'])S.academics[key]=S.academics[key].filter(item=>item.subject!==id);
+      S.academics.exceptions=S.academics.exceptions.filter(item=>!lessons.includes(item.lesson));
+      for(const contest of S.academics.contests)contest.subjects=contest.subjects.filter(item=>item.subject!==id);
+      S.tasks.forEach(k=>{if(k.subj===id)k.subj=''});selSubj=null;persist();render()});break}
     case 'topics-add':topicsForm(id);break;
     case 'topic-edit':{const x=T();if(x)topicEdit(x.s.id,id);break}
     case 'topic-del':{const x=T();if(x)confirmBox('Excluir o conteúdo "'+x.t.name+'"?','Excluir',()=>{x.s.topics=x.s.topics.filter(t=>t.id!==id);persist();render()});break}
@@ -735,6 +783,7 @@ document.addEventListener('click',e=>{
     case 'cal-today':{const d=new Date();calY=d.getFullYear();calM=d.getMonth();calSel=today();render();break}
     case 'cal-day':calSel=id;render();break;
     case 'pomo-start':startPomo(focusSel.area,focusSel.subj);break;
+    case 'pomo-pause':if(P){if(P.remaining===undefined)P.remaining=Math.max(0,P.end-Date.now());else{P.end=Date.now()+P.remaining;delete P.remaining;}render();}break;
     case 'pomo-stop':stopPomo();break;
     case 'sub':location.hash='#'+studyLinks[ar][id];break;
     case 'review-now':reviewNow();break;
@@ -748,7 +797,7 @@ document.addEventListener('click',e=>{
     case 'err-edit':errorForm(ar,S.errors.find(x=>x.id===id));break;
     case 'err-del':confirmBox('Excluir este erro do caderno?','Excluir',()=>{S.errors=S.errors.filter(x=>x.id!==id);persist();render()});break;
     case 'mark':{const o=S.tasks.find(k=>k.id===id)||(T()&&T().t);if(o)markForm(o);break}
-    case 'task-done':{const k=S.tasks.find(x=>x.id===id);if(k){k.done=true;k.doneAt=today();persist();render()}break}
+    case 'task-done':{const k=S.tasks.find(x=>x.id===id);if(k){k.done=true;if(k.status)k.status='Concluída';k.doneAt=today();persist();render()}break}
     case 'cycle-focus':focusSel={area:'con',subj:id};startPomo('con',id);break;
     case 'grade-add':gradeForm(id);break;
     case 'grade-edit':gradeForm(id,subj(id).grades.find(g=>g.id===b.dataset.x));break;
@@ -765,7 +814,7 @@ document.addEventListener('change',e=>{
     for(const s of S.subjects){const t=s.topics.find(k=>k.id===el.dataset.id);if(t){if(el.checked)markStudied(t,s);else{t.studied=null;t.rev=null}persist();render();break}}
     return;
   }
-  if(el.dataset.act==='task-toggle'){const k=S.tasks.find(x=>x.id===el.dataset.id);if(k){k.done=el.checked;k.doneAt=el.checked?today():null;persist();render()}return}
+  if(el.dataset.act==='task-toggle'){const k=S.tasks.find(x=>x.id===el.dataset.id);if(k){k.done=el.checked;if(k.status)k.status=el.checked?'Concluída':'A fazer';k.doneAt=el.checked?today():null;persist();render()}return}
   if(el.dataset.act==='focus-area'){focusSel={area:el.value,subj:''};render();return}
   if(el.dataset.act==='focus-subj'){focusSel.subj=el.value;return}
   if(el.dataset.set){

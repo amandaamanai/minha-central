@@ -4,7 +4,8 @@ export function studyDays(exam, date) {
   return exam && exam > date ? Math.max(1, diff(exam, date) - 2) : 0;
 }
 
-export function distributeTopics(subjects, date) {
+export function distributeTopics(subjects, date, options) {
+  if(options)return distributeWithinCapacity(subjects,date,options);
   const schedule = {};
   for (const subject of subjects) {
     if (subject.area !== 'uni') continue;
@@ -16,5 +17,33 @@ export function distributeTopics(subjects, date) {
       (schedule[day] ||= []).push({ t: topic, s: subject });
     });
   }
+  return schedule;
+}
+
+
+function distributeWithinCapacity(subjects,date,{limit,lessons}){
+  const schedule={};
+  const load=new Map();
+  for(const item of lessons){
+    const minute=time=>Number(time.slice(0,2))*60+Number(time.slice(3));
+    load.set(item.date,(load.get(item.date)||0)+minute(item.finish)-minute(item.time));
+  }
+  let overload=0;
+  const pending=subjects.flatMap(s=>s.exam>date?s.topics.filter(t=>!t.studied).map(t=>({s,t})):[])
+    .sort((a,b)=>a.s.exam.localeCompare(b.s.exam)||(b.t.weight||3)-(a.t.weight||3));
+  for(const item of pending){
+    const cost=item.t.estimate||25;
+    let placed=false;
+    for(let i=0;i<studyDays(item.s.exam,date);i++){
+      const day=addDays(date,i);
+      const reserved=(load.get(day)||0);
+      if(reserved+cost>limit)continue;
+      (schedule[day]||=[]).push(item);
+      load.set(day,reserved+cost);
+      placed=true;break;
+    }
+    if(!placed)overload++;
+  }
+  Object.defineProperty(schedule,'overload',{value:overload});
   return schedule;
 }

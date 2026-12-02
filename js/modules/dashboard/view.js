@@ -119,7 +119,7 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     uni: () => academicCard('uni', reportAcademic.uni),
     con: () => academicCard('con', reportAcademic.con),
     mission: () => missionView(mission, date, markBar),
-    agenda: () => `<div class="row sb">${title('Agenda integrada', 'cal')}<time datetime="${selected}" class="tag">${longDate.format(parse(selected))}</time></div><div class="row">${filters.map(([key,label])=>`<button class="sm" data-act="agenda-filter" data-id="${key}" aria-pressed="${key==='all'?agendaAreas.size===5:agendaAreas.has(key)}">${label}</button>`).join('')}</div>${renderItems(agenda)}`,
+    agenda: () => `<div class="row sb">${title('Agenda integrada', 'cal')}<time datetime="${selected}" class="tag">${longDate.format(parse(selected))}</time></div><div class="row">${filters.map(([key,label])=>`<button class="sm" data-act="agenda-filter" data-id="${key}" aria-pressed="${key==='all'?agendaAreas.size===5:agendaAreas.has(key)}">${label}</button>`).join('')}</div><button class="sm" data-ac="commitment" data-id="${selected}">Novo compromisso</button>${renderItems(agenda)}`,
     upcoming: () => `${title('Próximas provas', 'cal')}${upcoming.length
       ? `<ul class="upcoming-list">${upcoming.map(event => `<li><time datetime="${event.date}">${fmt(event.date)}</time><span>${esc(event.title)}<small>${labels[event.kind]}</small></span></li>`).join('')}</ul>`
       : '<p class="muted small">Nenhuma prova nos próximos 7 dias.</p>'}<a class="quiet-link" href="#calendario">Ver agenda integrada ${icon('chevron', 15)}</a>`,

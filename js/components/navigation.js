@@ -6,12 +6,12 @@ export const groups = [
   ]],
   ['estudos', 'Estudos', 'grad', [
     ['uni-group', 'Universidade', 'grad', [
-      ['universidade', 'Disciplinas', 'grad'], ['horarios', 'Horários de aula', 'cal'],
-      ['atividades-academicas', 'Atividades e provas', 'file'], ['plano', 'Plano de estudos', 'cal'],
-      ['extras', 'Notas e frequência', 'chart'], ['erros-universidade', 'Caderno de erros', 'book']
+      ['universidade', 'Visão acadêmica', 'grad'], ['semestres','Semestres','cal'], ['horarios', 'Horários de aula', 'cal'],
+      ['atividades-academicas', 'Atividades', 'file'], ['provas','Provas','file'], ['plano', 'Plano de estudos', 'cal'],
+      ['notas','Notas e médias','chart'], ['frequencia','Frequência','check'], ['historico-academico','Histórico acadêmico','book'], ['extras','Registros anteriores','chart'], ['erros-universidade', 'Caderno de erros', 'book']
     ]],
     ['con-group', 'Concurso', 'target', [
-      ['concurso', 'Matérias', 'target'], ['edital', 'Edital verticalizado', 'file'],
+      ['concurso', 'Matérias', 'target'], ['concursos-editais','Concursos e editais','file'], ['edital', 'Edital verticalizado', 'file'],
       ['ciclo', 'Ciclo de estudos', 'repeat'], ['simulados', 'Questões e simulados', 'chart'],
       ['erros-concurso', 'Caderno de erros', 'book']
     ]],
