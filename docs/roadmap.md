@@ -18,9 +18,11 @@ Confirmações de liberação, alocações de saques, recebimentos, divergência
 
 ## Fase 5 — Finanças pessoais
 
-Contas bancárias, receitas, despesas, cartões de crédito, compras parceladas, contas recorrentes, metas de economia e projeção de saldo pessoal. Vincular os recebimentos do MeuGuru a entradas bancárias pelo identificador de origem para evitar duplicidades.
+Contas bancárias, receitas, despesas, cartões, compras parceladas, faturas, dívidas, recorrências, caixinhas, orçamento mensal, calendário e projeção de saldo pessoal. Inclui relatórios CSV e integração ao backup. Vincular os recebimentos do MeuGuru a entradas bancárias pelo identificador de origem para evitar duplicidades.
+
+## Fase 6 — Universidade e Concurso
+
+Organizar semestres letivos e histórico acadêmico, cadastrar os horários fixos das aulas e aprimorar o planejamento de estudos.
 
 ## Fases posteriores
-
-- **Universidade**. Organizar o histórico por semestre e adicionar horários recorrentes.
 - **Vida pessoal e agenda**. Adicionar treinos, hábitos e novos tipos de eventos ao calendário, com planejamento manual e automático.

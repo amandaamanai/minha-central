@@ -34,6 +34,14 @@ Os registros são manuais e locais. A Minha Central guarda o destino em texto op
 
 As capturas da Fase 04 foram feitas com um relógio simulado em 06/01/2027 para verificar uma entrega de dezembro com liberação em janeiro. As telas publicadas usam a data e o horário do dispositivo.
 
+## Finanças pessoais
+
+O menu **Financeiro pessoal** reúne contas bancárias, receitas e despesas, cartões e faturas, recorrências, dívidas, caixinhas e um calendário. A configuração inicial é opcional. É possível começar com uma conta PicPay e cadastrar o saldo real informado pelo usuário. O orçamento geral, o cartão, a fatura em aberto e a recorrência do auxílio universitário são configuráveis separadamente.
+
+Em **Ganhos e recebimentos**, selecione uma conta ao confirmar um recebimento para conciliá-lo automaticamente. Recebimentos anteriores podem ser conciliados em **Contas bancárias**. A aplicação oferece relatórios CSV e inclui os dados pessoais no backup JSON. Os dados são locais e as operações bancárias são registradas manualmente.
+
+Consulte as [regras de finanças pessoais](docs/regras-financas-pessoais.md) para detalhes de conciliação, faturas e projeções.
+
 ## Tecnologias
 
 HTML5, CSS3 e JavaScript puro em ES Modules. O aplicativo usa LocalStorage e pode ser instalado como PWA em navegadores compatíveis. Node.js serve para executar os testes e o servidor de desenvolvimento. Para hospedar, basta servir os arquivos estáticos.
@@ -77,7 +85,7 @@ Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no
 
 **Carregar dados de exemplo** abre uma demonstração isolada na aba. Use **Remover exemplos e voltar aos meus dados** ou recarregue a página para voltar aos registros pessoais. Backups antigos que já misturaram exemplos e registros de estudo precisam de revisão individual antes de excluir itens.
 
-Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros. A aplicação importa backups dos esquemas 1 a 5. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 5 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
+Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros, além das finanças pessoais. A aplicação importa backups dos esquemas 1 a 6. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 6 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 
 Se mudar de domínio, protocolo, porta, perfil ou dispositivo, os dados da outra origem não são acessíveis. Caso os dados só estejam no navegador anterior, mantenha o protótipo acessível e exporte o valor da chave `painel-estudos-v1` pelas ferramentas de armazenamento do próprio navegador. Salve esse valor como JSON em local privado e importe pela Minha Central. Dados disponíveis apenas na nuvem anterior precisam primeiro chegar ao navegador do protótipo.
 
