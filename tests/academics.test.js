@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState} from '../js/core/state.js';
-import {exportBackup,importBackup} from '../js/core/storage.js';
+import {exportBackup,importBackup,createStorage,STORAGE_KEY} from '../js/core/storage.js';
 import {academicAgenda,attendanceReport,classesBetween,gradeReport,nextExam} from '../js/modules/universidade/academic.js';
 import {distributeTopics} from '../js/modules/universidade/planning.js';
 import {defaultDashboard,visibleCards} from '../js/modules/dashboard/preferences.js';
@@ -36,7 +36,7 @@ test('encerra e reabre semestre preservando suas disciplinas e avaliações',()=
   a.assessments.push(assessment('Prova',8));
   assert.equal(importBackup(exportBackup(state)).academics.active,semester.id);
   a.semesters[0].closed=true;
-  assert.throws(()=>exportBackup(state),/Registros acadêmicos inválidos/);
+  assert.throws(()=>exportBackup(state),/Semestre ativo/);
   a.active='';
   const restored=importBackup(exportBackup(state));
   assert.deepEqual(restored.subjects,state.subjects);
@@ -112,4 +112,54 @@ test('simulação de prova final normaliza a escala da avaliação sem gravar no
   assert.equal(result.estimated,7);
   assert.equal(result.needed,8);
   assert.equal(final.score,null);
+});
+
+test('rejeita intervalo invertido com diagnóstico e preserva os registros armazenados',()=>{
+  const state=emptyState();
+  const store=new Map();
+  const storage=createStorage({getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)});
+  storage.load();
+  storage.save(state);
+  const initial=store.get(STORAGE_KEY);
+  const next=structuredClone(state);
+  const {closed,id,name,start,end}=semester;
+  next.academics.semesters.push({closed,id,name,start:end,end:start,course:'',institution:'',notes:''});
+  assert.throws(()=>storage.save(next),/Semestre 2026\.2: a data de encerramento deve ser igual ou posterior/);
+  assert.equal(store.get(STORAGE_KEY),initial);
+  next.academics.semesters[0].start=start;
+  next.academics.semesters[0].end=end;
+  storage.save(next);
+  assert.deepEqual(storage.load().academics.semesters,next.academics.semesters);
+});
+
+test('validação distingue data inválida, identificador duplicado e disciplina ausente',()=>{
+  const state=academicState();
+  state.academics.semesters[0].start='2026-02-29';
+  assert.throws(()=>exportBackup(state),/Semestre 2026\.2: confira início/);
+  state.academics.semesters[0].start='2028-02-29';
+  state.academics.semesters[0].end='2028-02-29';
+  state.academics.semesters.push({...state.academics.semesters[0]});
+  assert.throws(()=>exportBackup(state),/identificador duplicado/);
+  state.academics.semesters.pop();
+  state.academics.lessons.push({...lesson,subject:'inexistente'});
+  assert.throws(()=>exportBackup(state),/Horário seg: confira disciplina vinculada/);
+});
+
+test('migração do esquema 6 preserva vínculo histórico e prova com identificador longo',()=>{
+  const state=emptyState();
+  state.v=6;
+  state.subjects.push({...subject,id:'a'.repeat(128),semesterId:'periodo-antigo'});
+  const raw=JSON.stringify(state);
+  const store=new Map([[STORAGE_KEY,raw]]);
+  const storage=createStorage({getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)});
+  const migrated=storage.load();
+  assert.equal(store.get(STORAGE_KEY),raw);
+  assert.equal(migrated.subjects[0].semesterId,undefined);
+  assert.equal(migrated.subjects[0].legacySemesterId,'periodo-antigo');
+  assert.equal(migrated.academics.assessments[0].date,subject.exam);
+  assert.equal(migrated.academics.assessments[0].subject,state.subjects[0].id);
+  migrated.academics.semesters.push(semester);
+  migrated.subjects[0].semesterId=semester.id;
+  storage.save(migrated);
+  assert.deepEqual(storage.load(),migrated);
 });

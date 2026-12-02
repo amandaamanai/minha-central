@@ -45,9 +45,9 @@ export function createAcademic({state,update,render,confirm}){
   const numeric=(obj,keys)=>Object.assign(obj,Object.fromEntries(keys.map(key=>[key,Number(obj[key])])));
   function semester(item){
     form(item?'Editar semestre':'Novo semestre','semesters',[
-      field('Nome ou código','name',item?.name,'text','required'),day('Início','start',item?.start||today(),true),
+      field('Nome ou código','name',item?.name,'text','required'),day('Início','start',item?.start,true),
       day('Encerramento','end',item?.end,true),field('Curso','course',item?.course),field('Instituição','institution',item?.institution),text('Observações','notes',item?.notes)
-    ],raw=>({...raw,closed:item?.closed||false}),item?.id);
+    ],raw=>({...raw,name:raw.name.trim(),closed:item?.closed||false}),item?.id);
   }
   function profile(s){
     const p=s.academic||defaults(s);

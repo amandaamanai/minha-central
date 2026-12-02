@@ -16,7 +16,7 @@ export function createView({ state, isDemo }) {
   }
   const backupDetails=()=>{
     const prefs=state().backupPrefs, limit=prefs.reminder==='weekly'?7:30;
-    return `<p>Minha Central v1.0.0 · Esquema ${VERSION} · Último backup: ${prefs.last?fmtFull(prefs.last):'nenhum registrado'}</p>
+    return `<p>Minha Central v1.0.1 · Esquema ${VERSION} · Último backup: ${prefs.last?fmtFull(prefs.last):'nenhum registrado'}</p>
       <label>Lembrete interno <select data-backup-reminder>${[['off','Desativado'],['weekly','Semanal'],['monthly','Mensal']].map(([value,label])=>`<option value="${value}"${prefs.reminder===value?' selected':''}>${label}</option>`).join('')}</select></label>
       ${prefs.reminder!=='off'&&(!prefs.last||diff(today(),prefs.last)>=limit)?'<p class="pf-warning">Exporte uma cópia atualizada dos dados.</p>':''}`;
   };
