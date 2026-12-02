@@ -24,9 +24,14 @@ Contas bancárias, receitas, despesas, cartões, compras parceladas, faturas, d�
 
 Organizar semestres, grade semanal, histórico acadêmico, avaliações, notas e frequência. Priorizar estudos na Visão geral e integrar aulas e prazos à agenda. Ampliar Concurso em preparação contínua.
 
-## Fase 7 — Planejamento avançado da rotina e Agenda integrada
+## Fase 7 — Agenda e planejamento
 
-Planejar a rotina a partir de disponibilidades, compromissos fixos, estudos, trabalho, finanças e treinos.
+Visualizações diária, semanal e mensal, disponibilidade por dia, compromissos próprios, sugestões e aceite seletivo.
 
-## Fases posteriores
-- **Vida pessoal e agenda**. Adicionar treinos, hábitos e novos tipos de eventos ao calendário, com planejamento manual e automático.
+## Fase 8 — Vida pessoal
+
+Exercícios, planos, execução, histórico e registro de hábitos. Integração opcional com a agenda e a página inicial.
+
+## Fase 9 — Estabilidade e primeira versão completa
+
+Migração dos registros, prévia de restauração, documentação de uso, privacidade visual, atualização da PWA e validação de ponta a ponta.

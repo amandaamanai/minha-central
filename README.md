@@ -52,6 +52,17 @@ Em **Ganhos e recebimentos**, selecione uma conta ao confirmar um recebimento pa
 
 Consulte as [regras de finanças pessoais](docs/regras-financas-pessoais.md) para detalhes de conciliação, faturas e projeções.
 
+## Rotina, treinos e hábitos
+
+Em **Disponibilidade semanal**, cadastre horários para estudar, trabalhar, treinar e descansar. Em **Agenda e planejamento**, consulte dias e semanas, cadastre compromissos e gere sugestões. Revise e aceite apenas os blocos desejados. A área de vida pessoal reúne exercícios, planos, histórico de treinos e hábitos com registros manuais por dia.
+
+No primeiro uso, abra **Configuração inicial** e escolha quais módulos preencher. Em **Backup de dados**, exporte um JSON e guarde-o em lugar privado. A importação mostra um resumo e oferece exportação do estado atual antes da confirmação.
+
+- [Planejamento](docs/planejamento.md)
+- [Arquitetura e proteção de dados](docs/arquitetura.md)
+- [Testes e recuperação](docs/testes.md)
+- [Histórico de alterações](CHANGELOG.md)
+
 ## Tecnologias
 
 HTML5, CSS3 e JavaScript puro em ES Modules. O aplicativo usa LocalStorage e pode ser instalado como PWA em navegadores compatíveis. Node.js serve para executar os testes e o servidor de desenvolvimento. Para hospedar, basta servir os arquivos estáticos.
@@ -95,7 +106,7 @@ Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no
 
 **Carregar dados de exemplo** abre uma demonstração isolada na aba. Use **Remover exemplos e voltar aos meus dados** ou recarregue a página para voltar aos registros pessoais. Backups antigos que já misturaram exemplos e registros de estudo precisam de revisão individual antes de excluir itens.
 
-Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros, além das finanças pessoais. A aplicação importa backups dos esquemas 1 a 7. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 7 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
+Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros, além das finanças pessoais. A aplicação importa backups dos esquemas 1 a 8. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 8 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 
 Se mudar de domínio, protocolo, porta, perfil ou dispositivo, os dados da outra origem não são acessíveis. Caso os dados só estejam no navegador anterior, mantenha o protótipo acessível e exporte o valor da chave `painel-estudos-v1` pelas ferramentas de armazenamento do próprio navegador. Salve esse valor como JSON em local privado e importe pela Minha Central. Dados disponíveis apenas na nuvem anterior precisam primeiro chegar ao navegador do protótipo.
 
