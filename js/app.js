@@ -20,11 +20,11 @@ import { createView as calendarioView } from './modules/calendario/view.js';
 import { emptyState } from './core/state.js';
 import { createStorage, exportBackup, importBackup } from './core/storage.js';
 import { createRouter } from './core/router.js';
-import { uid, esc, pad, parse, today, addDays, diff, fmt, fmtFull, rel, safeUrl, hm, pct } from './core/utils.js';
+import { uid, esc, pad, ymd, parse, today, addDays, diff, fmt, fmtFull, rel, safeUrl, hm, pct } from './core/utils.js';
 import { icon } from './components/icons.js';
 import { modal, confirmBox } from './components/dialog.js';
 import { capReview, scheduleReview, reviewDate, reviewIsDue } from './modules/revisoes/schedule.js';
-import { allocateCycle } from './modules/concurso/cycle.js';
+import { allocateCycle, cycleWeights } from './modules/concurso/cycle.js';
 import { distributeTopics, studyDays } from './modules/universidade/planning.js';
 import { gradeSum, attendance } from './modules/universidade/records.js';
 
@@ -77,6 +77,11 @@ const tw=t=>t.weight||3, sw=s=>s.weight||3;
 
 const areaName=a=>a==='personal-finance'?'Finanças pessoais':a==='finance-work'?'Ganhos profissionais':a==='work'?'MeuGuru':a==='uni'?'Universidade':(S.settings.conName||'Concurso');
 const subj=id=>S.subjects.find(s=>s.id===id);
+const topicExam=(t,s)=>{
+  if(s.area!=='uni')return examOf(s);
+  const future=S.academics.assessments.filter(item=>item.subject===s.id&&item.status==='Agendada'&&item.date>=today());
+  return future.filter(item=>!item.topics.length||item.topics.includes(t.id)).map(item=>item.date).sort()[0]||'';
+};
 const examOf=s=>s?(s.area==='uni'?nextExam(S.academics,s):s.exam||S.settings.conDate||''):'';
 const topicsAll=()=>S.subjects.flatMap(s=>s.topics.map(t=>({t,s})));
 
@@ -155,10 +160,10 @@ async function chooseBackup(file) {
 }
 
 /* ---------- revisão espaçada adaptativa ---------- */
-const plan = (t, s, rating) => scheduleReview(t.rev, rating, S.settings, today(), examOf(s));
+const plan = (t, s, rating) => scheduleReview(t.rev, rating, S.settings, today(), topicExam(t,s));
 function markStudied(t, s) {
   const date = today();
-  const { it, next } = capReview(S.settings.i1, S.settings, date, examOf(s));
+  const { it, next } = capReview(S.settings.i1, S.settings, date, topicExam(t,s));
   t.studied = date;
   t.rev = { n: 0, ease: 2.3, interval: it, next };
   t.revs ||= [];
@@ -168,8 +173,8 @@ function applyReview(t, s, rating) {
   t.rev = { n: p.n, ease: p.ease, interval: p.it, next: p.next };
   (t.revs ||= []).push({ date: today(), r: rating });
 }
-const nextReview = (t, s) => reviewDate(t, examOf(s));
-const isDue = (t, s) => reviewIsDue(t, today(), examOf(s));
+const nextReview = (t, s) => reviewDate(t, topicExam(t,s));
+const isDue = (t, s) => reviewIsDue(t, today(), topicExam(t,s));
 const dueList = () => topicsAll().filter(({ t, s }) => isDue(t,s)).sort((a,b)=>nextReview(a.t,a.s).localeCompare(nextReview(b.t,b.s))||(a.t.rev.ease||2.3)-(b.t.rev.ease||2.3));
 
 /* ---------- consultas ---------- */
@@ -180,16 +185,16 @@ function acc(list){const t=list.reduce((s,q)=>s+q.total,0),c=list.reduce((s,q)=>
 
 /* ---------- modal ---------- */
 /* ---------- ações ---------- */
-function logSession(area,sid,min,date){if(min>0){S.sessions.push({id:uid(),date:date||today(),area,subj:sid||'',min});persist()}}
+function logSession(area,sid,min,date,topic=''){if(min>0){S.sessions.push({id:uid(),date:date||today(),area,subj:sid||'',min,topic});persist()}}
 function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.stop();a.close()},350)}catch(e){}}
-function startPomo(area,sid){if(P)return;const m=S.settings.focus;P={mode:'focus',area,subj:sid,start:Date.now(),end:Date.now()+m*60000,mins:m};if(!tickId)tickId=setInterval(tick,1000);render()}
+function startPomo(area,sid,topic=''){if(P)return;const m=S.settings.focus;P={mode:'focus',area,subj:sid,topic,start:Date.now(),end:Date.now()+m*60000,mins:m};if(!tickId)tickId=setInterval(tick,1000);render()}
 function tick(){
   if(!P&&!M){clearInterval(tickId);tickId=null;return}
   if(M){const sc=Math.floor((Date.now()-M.start)/1000),tt=pad(Math.floor(sc/60))+':'+pad(sc%60);document.querySelectorAll('[data-mclock]').forEach(e=>e.textContent=tt)}
   if(!P||P.remaining!==undefined)return;
   if(Date.now()>=P.end){
     beep();
-    if(P.mode==='focus'){logSession(P.area,P.subj,P.mins);const m=S.settings.brk;P={mode:'break',area:P.area,subj:P.subj,start:Date.now(),end:Date.now()+m*60000,mins:m}}
+    if(P.mode==='focus'){logSession(P.area,P.subj,P.mins,undefined,P.topic);const m=S.settings.brk;P={mode:'break',area:P.area,subj:P.subj,start:Date.now(),end:Date.now()+m*60000,mins:m}}
     else P=null;
     render();return;
   }
@@ -198,7 +203,7 @@ function tick(){
   document.title=(P.mode==='focus'?'Foco ':'Pausa ')+t+' · Minha Central';
 }
 function stopPomo(){
-  if(P&&P.mode==='focus'){const el=Math.min(P.mins,Math.floor((P.mins*60000-(P.remaining??Math.max(0,P.end-Date.now())))/60000));if(el>=1)logSession(P.area,P.subj,el)}
+  if(P&&P.mode==='focus'){const el=Math.min(P.mins,Math.floor((P.mins*60000-(P.remaining??Math.max(0,P.end-Date.now())))/60000));if(el>=1)logSession(P.area,P.subj,el,undefined,P.topic)}
   P=null;document.title='Minha Central';render();
 }
 
@@ -237,11 +242,15 @@ function questForm(area,sid){
   if(!subs.length){modal('Registrar questões',[],'Entendi',()=>{},{text:'Cadastre primeiro uma '+(area==='uni'?'disciplina':'matéria')+'.'});return}
   modal('Registrar questões',[
     {name:'subj',label:area==='uni'?'Disciplina':'Matéria',type:'select',value:sid||subs[0].id,options:subs.map(s=>[s.id,s.name])},
+    {name:'topic',label:'Conteúdo (opcional)',value:'',ph:'Nome do conteúdo'},
+    {name:'source',label:'Fonte (opcional)'},
+    {name:'time',label:'Minutos utilizados',type:'number',min:0},
+    {name:'notes',label:'Observações',type:'textarea'},
     {name:'total',label:'Questões feitas',type:'number',min:1,required:true},
     {name:'correct',label:'Acertos',type:'number',min:0,required:true},
     ...(area==='con'?[{name:'banca',label:'Banca (opcional)',ph:'Ex.: Cebraspe, FGV, FCC'}]:[]),
     {name:'date',label:'Dia',type:'date',value:today()}
-  ],'Registrar',v=>{const t=Math.max(1,parseInt(v.total)||0),c=Math.min(t,Math.max(0,parseInt(v.correct)||0));S.questions.push({id:uid(),date:v.date||today(),area,subj:v.subj,total:t,correct:c,banca:v.banca||''});persist();render()});
+  ],'Registrar',v=>{const t=Math.max(1,parseInt(v.total)||0),c=Math.min(t,Math.max(0,parseInt(v.correct)||0));S.questions.push({id:uid(),date:v.date||today(),area,subj:v.subj,total:t,correct:c,banca:v.banca||'',topic:v.topic,source:v.source,time:Number(v.time),notes:v.notes});persist();render()});
 }
 function taskForm(area,tk){
   const subs=S.subjects.filter(s=>s.area===area);
@@ -293,18 +302,29 @@ function subjPct(s){const tot=s.topics.reduce((a,t)=>a+tw(t),0);return tot?pct(s
 function editalPct(){const subs=S.subjects.filter(s=>s.area==='con'&&s.topics.length),tot=subs.reduce((a,s)=>a+sw(s),0);return tot?Math.round(subs.reduce((a,s)=>a+sw(s)*subjPct(s),0)/tot):0}
 function cycleData() {
   const subjects = S.subjects.filter(subject => subject.area === 'con');
-  const targets = allocateCycle(subjects.map(sw), S.settings.cycleMin);
+  const config=S.academics.cycle;
+  const members=config?.members?.length?subjects.filter(item=>config.members.includes(item.id)):subjects;
+  const targets = allocateCycle(cycleWeights(members,S.questions,dueList(),config?.adaptive), S.settings.cycleMin);
   const start = S.cycleStart || today();
-  return subjects.map((s, index) => {
+  return members.map((s, index) => {
     const target = targets[index];
-    const done = S.sessions.filter(session => session.subj === s.id && session.date >= start).reduce((sum, session) => sum + session.min, 0);
+    const done = S.sessions.filter(session => session.subj === s.id && session.date >= start && (!config?.excluded?.includes(session.id))).reduce((sum, session) => sum + session.min, 0);
     return { s, target, done, left: Math.max(0, target - done) };
   });
 }
 const nextCycle = () => cycleData().filter(row => row.left > 0).sort((a, b) => b.left - a.left)[0] || null;
 const planMap = () => {
   const date=today();
-  const subjects=academics.selected().map(s=>({...s,exam:examOf(s)}));
+  const subjects=academics.selected().flatMap(s=>{
+    const exams=new Map();
+    for(const t of s.topics){
+      const exam=topicExam(t,s);
+      if(!exam)continue;
+      if(!exams.has(exam))exams.set(exam,{...s,exam,topics:[]});
+      exams.get(exam).topics.push(t);
+    }
+    return [...exams.values()];
+  });
   const end=subjects.map(s=>s.exam).sort().at(-1)||date;
   return distributeTopics(subjects,date,{limit:S.settings.uniGoal,lessons:classesBetween(S,date,end)});
 };
@@ -319,8 +339,13 @@ function mockForm(mk,mins){
     {name:'correct',label:'Acertos',type:'number',min:0,required:true,value:mk?mk.correct:''},
     {name:'minutes',label:'Tempo gasto (minutos)',type:'number',min:1,value:mk?.minutes||mins||''},
     {name:'limit',label:'Tempo da prova (minutos, opcional)',type:'number',min:1,value:mk?.limit||''},
+    {name:'contest',label:'Concurso',type:'select',value:mk?.contest||'',options:[['','Sem concurso'],...S.academics.contests.map(item=>[item.id,item.name])]},
+    {name:'blank',label:'Questões em branco',type:'number',min:0,value:mk?.blank},
+    {name:'score',label:'Nota (conforme regra informada)',value:mk?.score},
+    {name:'rule',label:'Regra de pontuação',value:mk?.rule},
+    {name:'notes',label:'Observações',type:'textarea',value:mk?.notes},
     {name:'date',label:'Dia',type:'date',value:mk?mk.date:today()}
-  ],'Salvar',v=>{const t=Math.max(1,parseInt(v.total)||0),c=Math.min(t,Math.max(0,parseInt(v.correct)||0));const o={name:v.name,banca:v.banca,total:t,correct:c,minutes:parseInt(v.minutes)||0,limit:parseInt(v.limit)||0,date:v.date||today()};if(mk)Object.assign(mk,o);else{S.mocks.push({id:uid(),...o});if(o.minutes)S.sessions.push({id:uid(),date:o.date,area:'con',subj:'',min:o.minutes})}persist();render()});
+  ],'Salvar',v=>{const t=Math.max(1,parseInt(v.total)||0),c=Math.min(t,Math.max(0,parseInt(v.correct)||0));const o={name:v.name,banca:v.banca,total:t,correct:c,minutes:parseInt(v.minutes)||0,limit:parseInt(v.limit)||0,date:v.date||today(),contest:v.contest,blank:Math.min(t-c,Math.max(0,parseInt(v.blank)||0)),score:v.score,rule:v.rule,notes:v.notes};if(mk)Object.assign(mk,o);else{S.mocks.push({id:uid(),...o});if(o.minutes)S.sessions.push({id:uid(),date:o.date,area:'con',subj:'',min:o.minutes})}persist();render()});
 }
 function errorForm(area,er){
   const subs=S.subjects.filter(s=>s.area===area);
@@ -329,8 +354,13 @@ function errorForm(area,er){
     {name:'topic',label:'Assunto (opcional)',value:er?er.topic:'',ph:'Ex.: Crase antes de pronome'},
     {name:'what',label:'Questão ou dúvida',type:'textarea',required:true,value:er?er.what:''},
     {name:'why',label:'Motivo do erro',type:'select',value:er?er.why:REASONS[0],options:REASONS.map(x=>[x,x])},
-    {name:'fix',label:'Resposta certa ou o que revisar',type:'textarea',value:er?er.fix:''}
-  ],'Salvar',v=>{const o={subj:v.subj,topic:v.topic,what:v.what,why:v.why,fix:v.fix};if(er)Object.assign(er,o);else S.errors.push({id:uid(),area,date:today(),resolved:false,...o});persist();render()});
+    {name:'fix',label:'Resposta certa ou o que revisar',type:'textarea',value:er?.fix},
+    {name:'explanation',label:'Explicação',type:'textarea',value:er?.explanation},
+    {name:'board',label:'Banca',value:er?.board},
+    {name:'link',label:'Link',value:er?.link},
+    {name:'date',label:'Data',type:'date',value:er?.date||today()},
+    {name:'review',label:'Próxima revisão',type:'date',value:er?.review}
+  ],'Salvar',v=>{const o={subj:v.subj,topic:v.topic,what:v.what,why:v.why,fix:v.fix,explanation:v.explanation,board:v.board,link:safeUrl(v.link),date:v.date||today(),review:v.review};if(er)Object.assign(er,o);else S.errors.push({id:uid(),area,date:today(),resolved:false,...o});persist();render()});
 }
 function reviewNow(preferred){
   const ov=document.createElement('div');ov.className='ov';document.body.appendChild(ov);
@@ -356,15 +386,15 @@ function vEdital(){
   const subs=S.subjects.filter(s=>s.area==='con');
   if(!subs.length)return '<div class="empty"><h3>Edital vazio</h3><p>Cadastre matérias e conteúdos na aba Matérias. Aqui você marca o que já estudou e vê o percentual ponderado pelos pesos.</p></div>';
   const ov=editalPct();
-  return `<div class="card con" style="margin-bottom:16px"><div class="row sb"><h2>Edital verticalizado</h2><span class="big">${ov}%</span></div><div class="bar" style="margin:8px 0"><i style="width:${ov}%;background:var(--con)"></i></div><p class="small muted">Percentual ponderado pelo peso de cada matéria e de cada conteúdo. Os pesos ficam em Editar, na matéria e no conteúdo.</p></div>
-  <div class="stack">${subs.map(s=>{const p=subjPct(s);return `<div class="card" style="border-left:6px solid ${esc(s.color)}"><div class="row sb"><h3>${esc(s.name)} <span class="tag">peso ${sw(s)}</span></h3><b>${p}%</b></div><div class="bar" style="margin:8px 0"><i style="width:${p}%;background:${esc(s.color)}"></i></div>${s.topics.length?s.topics.map(t=>`<label class="item" style="font-weight:400;margin:0;cursor:pointer"><span class="t"><input type="checkbox" style="width:auto;margin-right:8px" data-act="ed-toggle" data-id="${t.id}"${t.studied?' checked':''}>${esc(t.name)}</span><span class="tag">peso ${tw(t)}</span></label>`).join(''):'<p class="muted small">Sem conteúdos. Adicione na aba Matérias.</p>'}</div>`}).join('')}</div>`;
+  return `<div class="card con" style="margin-bottom:16px"><div class="row sb"><h2>Edital verticalizado</h2><span class="big">${ov}%</span></div><div class="bar" style="margin:8px 0"><i style="width:${ov}%;background:var(--con)"></i></div><p class="small muted">Progresso ponderado pelos pesos. Progresso simples ${pct(subs.flatMap(s=>s.topics).filter(t=>t.studied).length,subs.flatMap(s=>s.topics).length)}%. Consolidado após três revisões registradas. Os pesos ficam em Editar, na matéria e no conteúdo.</p></div>
+  <div class="stack">${subs.map(s=>{const p=subjPct(s);return `<div class="card" style="border-left:6px solid ${esc(s.color)}"><div class="row sb"><h3>${esc(s.name)} <span class="tag">peso ${sw(s)}</span></h3><b>${p}%</b></div><div class="bar" style="margin:8px 0"><i style="width:${p}%;background:${esc(s.color)}"></i></div>${s.topics.length?s.topics.map(t=>`<label class="item" style="font-weight:400;margin:0;cursor:pointer"><span class="t"><input type="checkbox" style="width:auto;margin-right:8px" data-act="ed-toggle" data-id="${t.id}"${t.studied?' checked':''}>${esc(t.name)} <small class="muted">${!t.studied?'Não iniciado':(t.rev?.n||0)>=3?'Consolidado':t.rev?.n?'Em revisão':'Estudado'}</small></span><span class="tag">peso ${tw(t)}</span></label>`).join(''):'<p class="muted small">Sem conteúdos. Adicione na aba Matérias.</p>'}</div>`}).join('')}</div>`;
 }
 function vCiclo(){
   const c=cycleData();
   if(!c.length)return '<div class="empty"><h3>Sem matérias no ciclo</h3><p>Cadastre as matérias do concurso e dê um peso a cada uma. O ciclo divide o tempo da rodada de acordo com esses pesos.</p></div>';
   const nc=nextCycle(),start=S.cycleStart||today(),tot=c.reduce((a,x)=>a+x.target,0),dn=c.reduce((a,x)=>a+Math.min(x.done,x.target),0);
-  return `<div class="card con" style="margin-bottom:16px"><div class="row sb"><h2>Rodada atual</h2><span class="tag con">desde ${fmt(start)}</span></div><p style="margin:8px 0">${nc?`Estude agora: <b>${esc(nc.s.name)}</b>. Faltam ${hm(nc.left)} nesta matéria.`:'Rodada completa. Comece uma nova quando quiser.'}</p><div class="bar"><i style="width:${pct(dn,tot)}%;background:var(--con)"></i></div><p class="small muted" style="margin-top:6px">${hm(dn)} de ${hm(tot)}. O tempo registrado em cada matéria conta para a rodada.</p><div class="row" style="margin-top:12px"><button class="sm con" data-act="cycle-new">Começar nova rodada hoje</button>${nc?`<button class="sm" data-act="log-time" data-a="con" data-id="${nc.s.id}">Registrar tempo em ${esc(nc.s.name)}</button>`:''}</div></div>
-  <div class="card">${c.map(x=>`<div class="item"><div class="t"><span class="dot" style="background:${esc(x.s.color)}"></span><b>${esc(x.s.name)}</b> <span class="tag">peso ${sw(x.s)}</span><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,pct(x.done,x.target))}%;background:${esc(x.s.color)}"></i></div></div><span class="small">${hm(x.done)} / ${hm(x.target)}</span></div>`).join('')}<p class="hint" style="margin-top:8px">A meta de cada matéria vem do peso dela no edital. A duração da rodada fica em Ajustes.</p></div>`;
+  return `<div class="card con" style="margin-bottom:16px"><div class="row sb"><h2>Rodada atual</h2><span class="tag con">desde ${fmt(start)}</span></div><p style="margin:8px 0">${nc?`Estude agora: <b>${esc(nc.s.name)}</b>. Faltam ${hm(nc.left)} nesta matéria.`:'Rodada completa. Comece uma nova quando quiser.'}</p><div class="bar"><i style="width:${pct(dn,tot)}%;background:var(--con)"></i></div><p class="small muted" style="margin-top:6px">${hm(dn)} de ${hm(tot)}. O tempo registrado em cada matéria conta para a rodada.</p><div class="row" style="margin-top:12px"><button class="sm" data-ac="cycle-config">Configurar ciclo</button><button class="sm con" data-act="cycle-new">Começar nova rodada hoje</button>${nc?`<button class="sm" data-act="log-time" data-a="con" data-id="${nc.s.id}">Registrar tempo em ${esc(nc.s.name)}</button>`:''}</div></div>
+  <div class="card">${c.map(x=>`<div class="item"><div class="t"><span class="dot" style="background:${esc(x.s.color)}"></span><b>${esc(x.s.name)}</b> <span class="tag">peso ${sw(x.s)}</span><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,pct(x.done,x.target))}%;background:${esc(x.s.color)}"></i></div></div><span class="small">${hm(x.done)} / ${hm(x.target)}</span></div>`).join('')}<p class="hint" style="margin-top:8px">${S.academics.cycle?.adaptive?'Modo adaptativo: pesos, acertos a partir de 20 questões, revisões vencidas e conteúdos pendentes.':'Modo proporcional aos pesos das matérias.'}</p></div>`;
 }
 function mockChart(list){
   const l=[...list].sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);if(l.length<2)return '';
@@ -456,6 +486,7 @@ function demo(){
   example.tasks.push({id:uid(),area:'uni',subj:fis.id,title:'Exercícios de Lei de Gauss',due:today(),notes:'',done:false,period:'noite',mark:{kind:'list',at:7,total:20}});
   calc.grades=[{id:uid(),name:'Prova 1',weight:1,score:6.5},{id:uid(),name:'Prova 2',weight:1,score:null}];calc.absences=4;calc.absLimit=15;
   fis.grades=[{id:uid(),name:'Prova 1',weight:2,score:8},{id:uid(),name:'Prova final',weight:3,score:null}];fis.absences=2;fis.absLimit=12;
+  example.academics=migrateAcademics(example.subjects);
   personalState = {state:S,status:$sync.textContent};
   showState(example);
   setSync('Demonstração temporária');
@@ -487,12 +518,14 @@ function reviewRow(x){
 function focusCard(){
   if(P){
     const left=Math.max(0,Math.ceil((P.remaining??(P.end-Date.now()))/1000)),s=subj(P.subj);
-    return `<div class="card"><h2>${P.mode==='focus'?'Foco em andamento':'Pausa'}</h2><div class="big" style="font-size:2.6rem;margin:6px 0" data-clock>${pad(Math.floor(left/60))}:${pad(left%60)}</div><p class="muted small">${esc(areaName(P.area))}${s?' · '+esc(s.name):''}</p><div class="row" style="margin-top:10px"><button class="pri" data-act="pomo-stop">${P.mode==='focus'?'Encerrar e registrar o tempo':'Pular pausa'}</button></div></div>`;
+    return `<div class="card"><h2>${P.mode==='focus'?'Foco em andamento':'Pausa'}</h2><div class="big" style="font-size:2.6rem;margin:6px 0" data-clock>${pad(Math.floor(left/60))}:${pad(left%60)}</div><p class="muted small">${esc(areaName(P.area))}${s?' · '+esc(s.name):''}</p><div class="row" style="margin-top:10px"><button class="sm" data-act="pomo-pause">${P.remaining===undefined?'Pausar':'Continuar'}</button><button class="pri" data-act="pomo-stop">${P.mode==='focus'?'Encerrar e registrar o tempo':'Pular pausa'}</button></div></div>`;
   }
   const subs=S.subjects.filter(s=>s.area===focusSel.area);
   return `<div class="card"><h2>Cronômetro de foco</h2><p class="muted small" style="margin:4px 0 12px">${S.settings.focus} min de foco e ${S.settings.brk} de pausa. O tempo entra direto na meta do dia.</p>
   <div class="fields"><div><label for="fa">Trilha</label><select id="fa" data-act="focus-area"><option value="uni"${focusSel.area==='uni'?' selected':''}>Universidade</option><option value="con"${focusSel.area==='con'?' selected':''}>${esc(areaName('con'))}</option></select></div>
-  <div><label for="fs">${focusSel.area==='uni'?'Disciplina':'Matéria'}</label><select id="fs" data-act="focus-subj"><option value="">Qualquer</option>${subs.map(s=>`<option value="${s.id}"${focusSel.subj===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select></div></div>
+  <div><label for="fs">${focusSel.area==='uni'?'Disciplina':'Matéria'}</label><select id="fs" data-act="focus-subj"><option value="">Qualquer</option>${subs.map(s=>`<option value="${s.id}"${focusSel.subj===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select></div>
+  ${focusSel.subj?`<div><label for="ft">Conteúdo</label><select id="ft" data-act="focus-topic"><option value="">Qualquer</option>
+    ${(subj(focusSel.subj)?.topics||[]).map(t=>`<option value="${esc(t.id)}"${focusSel.topic===t.id?' selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`:''}</div>
   <div class="row" style="margin-top:12px"><button class="pri" data-act="pomo-start">Iniciar foco</button></div></div>`;
 }
 function taskRow(k,showArea){
@@ -539,7 +572,7 @@ function agendaRow(item) {
   }
   const mark = item.k?.mark || item.t?.mark;
   const markButton = !item.done && (item.t || item.k) ? `<button class="sm ghost" data-act="mark" data-id="${item.id}">Onde parei</button>` : '';
-  return `<div class="ti${item.done ? ' done' : ''}"><span class="bub" style="background:${tint(col)};color:${esc(col)}">${icon(glyph||'cal',18)}</span><div class="t"><b>${esc(item.title)}</b><div class="small muted">${esc([eventDetails(item), item.detail].filter(Boolean).join(' · '))}</div>${markBar(mark,col)}</div><div class="row">${markButton}${action}</div></div>`;
+  return `<div class="ti${item.done ? ' done' : ''}"><span class="bub" style="background:${tint(col)};color:${esc(col)}">${icon(glyph||'cal',18)}</span><div class="t"><b>${esc(item.title)}</b><div class="small muted">${esc([eventDetails(item), item.finish?'até '+item.finish:'', item.detail].filter(Boolean).join(' · '))}</div>${markBar(mark,col)}</div><div class="row">${markButton}${action}</div></div>`;
 }
 
 function periodBlocks(items) {
@@ -602,7 +635,7 @@ function topicRow(s,t){
   else{
     const dueNow=isDue(t,s);
     const next=nextReview(t,s);
-    const scheduled=next && (!examOf(s) || examOf(s)>today());
+    const scheduled=next && (!topicExam(t,s) || topicExam(t,s)>today());
     st=`<span class="tag ${dueNow?'warn':s.area}">${dueNow?'revisar agora':scheduled?(next===today()?'revisada hoje':'próxima revisão '+fmt(next)):'sem revisão agendada'}</span>`;
     act=dueNow?`<div class="rate">${[[0,'Esqueci'],[1,'Difícil'],[2,'Bom'],[3,'Fácil']].map(r=>`<button data-act="review" data-id="${t.id}" data-r="${r[0]}">${r[1]} · ${plan(t,s,r[0]).it}d</button>`).join('')}</div>`:`<span class="small muted">${scheduled?rel(next):''}</span>`;
   }
@@ -644,7 +677,7 @@ function commitProfessional(patch) {
     throw error;
   }
 }
-const academics=createAcademic({state,render,confirm:confirmBox,update:mutate=>{const next=structuredClone(S.academics);const subjects=structuredClone(S.subjects);mutate({academics:next,subjects});commitProfessional({academics:next,subjects});render();}});
+const academics=createAcademic({state,render,confirm:confirmBox,update:mutate=>{const next=structuredClone(S.academics);const subjects=structuredClone(S.subjects);const settings=structuredClone(S.settings);mutate({academics:next,subjects,settings});commitProfessional({academics:next,subjects,settings});render();}});
 const professional = createWork({ state, route: () => tab, render, commit: work => commitProfessional({work}) });
 const personalFinance = createPersonal({state,render,commit:commitProfessional});
 const financial = createFinance({ state, render, commit: commitProfessional, refresh: professional.refreshDetails });
@@ -672,7 +705,9 @@ const routes = {
   foco: focusCard, 'atividades-academicas': academicDeadlines,
   revisoes: () => {
     const items = dueList();
-    return `<section class="card"><div class="row sb"><h2>Fila de revisão</h2>${items.length ? '<button class="pri" data-act="review-now">Revisar fila</button>' : ''}</div>${items.length ? items.map(reviewRow).join('') : '<p class="muted">Nenhuma revisão pendente agora.</p>'}</section>`;
+    const future=topicsAll().map(({s,t})=>({s,t,date:nextReview(t,s)})).filter(item=>item.date&&item.date>today()).sort((a,b)=>a.date.localeCompare(b.date));
+    return `<section class="card"><div class="row sb"><h2>Fila de revisão</h2>${items.length ? '<button class="pri" data-act="review-now">Revisar fila</button>' : ''}</div>${items.length ? items.map(reviewRow).join('') : '<p class="muted">Nenhuma revisão pendente agora.</p>'}</section>
+    <section class="card mg-section"><h2>Revisões futuras</h2>${future.slice(0,30).map(({s,t,date})=>`<div class="item"><div class="t"><b>${esc(t.name)}</b> · ${esc(areaName(s.area))} · ${esc(s.name)}</div><time>${fmtFull(date)}</time></div>`).join('')||'<p class="muted">Nenhuma revisão futura programada.</p>'}</section>`;
   }
 };
 
@@ -770,7 +805,7 @@ document.addEventListener('click',e=>{
       S.tasks.forEach(k=>{if(k.subj===id)k.subj=''});selSubj=null;persist();render()});break}
     case 'topics-add':topicsForm(id);break;
     case 'topic-edit':{const x=T();if(x)topicEdit(x.s.id,id);break}
-    case 'topic-del':{const x=T();if(x)confirmBox('Excluir o conteúdo "'+x.t.name+'"?','Excluir',()=>{x.s.topics=x.s.topics.filter(t=>t.id!==id);persist();render()});break}
+    case 'topic-del':{const x=T();if(x)confirmBox('Excluir o conteúdo "'+x.t.name+'"?','Excluir',()=>{x.s.topics=x.s.topics.filter(t=>t.id!==id);for(const item of S.academics.assessments)item.topics=item.topics.filter(topic=>topic!==id);persist();render()});break}
     case 'link-add':linkForm(id);break;
     case 'link-del':{const s=subj(id);s.links=s.links.filter(l=>l.id!==b.dataset.x);persist();render();break}
     case 'task-add':taskForm(ar);break;
@@ -782,12 +817,23 @@ document.addEventListener('click',e=>{
     case 'cal-next':calM++;if(calM>11){calM=0;calY++}render();break;
     case 'cal-today':{const d=new Date();calY=d.getFullYear();calM=d.getMonth();calSel=today();render();break}
     case 'cal-day':calSel=id;render();break;
-    case 'pomo-start':startPomo(focusSel.area,focusSel.subj);break;
+    case 'mission-focus':{
+      const s=S.subjects.find(item=>item.topics.some(topic=>topic.id===id));
+      const task=S.tasks.find(item=>item.id===id);
+      if(s||task)startPomo(s?.area||task.area,s?.id||task.subj,s?id:'');
+      break;
+    }
+    case 'pomo-start':startPomo(focusSel.area,focusSel.subj,focusSel.topic);break;
     case 'pomo-pause':if(P){if(P.remaining===undefined)P.remaining=Math.max(0,P.end-Date.now());else{P.end=Date.now()+P.remaining;delete P.remaining;}render();}break;
     case 'pomo-stop':stopPomo();break;
     case 'sub':location.hash='#'+studyLinks[ar][id];break;
     case 'review-now':reviewNow();break;
-    case 'cycle-new':S.cycleStart=today();persist();render();break;
+    case 'cycle-new':{
+      const cycle=S.academics.cycle||={adaptive:false,members:[],excluded:[],rounds:[]};
+      cycle.rounds.push({start:S.cycleStart||today(),end:today(),subjects:cycleData().map(({s,target,done})=>({id:s.id,name:s.name,target,done}))});
+      cycle.excluded=S.sessions.filter(item=>item.date===today()).map(item=>item.id);
+      S.cycleStart=today();persist();render();break;
+    }
     case 'mock-start':startMock();break;
     case 'mock-end':endMock();break;
     case 'mock-add':mockForm(null);break;
@@ -816,7 +862,8 @@ document.addEventListener('change',e=>{
   }
   if(el.dataset.act==='task-toggle'){const k=S.tasks.find(x=>x.id===el.dataset.id);if(k){k.done=el.checked;if(k.status)k.status=el.checked?'Concluída':'A fazer';k.doneAt=el.checked?today():null;persist();render()}return}
   if(el.dataset.act==='focus-area'){focusSel={area:el.value,subj:''};render();return}
-  if(el.dataset.act==='focus-subj'){focusSel.subj=el.value;return}
+  if(el.dataset.act==='focus-subj'){focusSel.subj=el.value;focusSel.topic='';render();return}
+  if(el.dataset.act==='focus-topic'){focusSel.topic=el.value;return}
   if(el.dataset.set){
     const k=el.dataset.set;
     if(el.type==='number'){const n=parseInt(el.value);if(!Number.isSafeInteger(n)||n<=0){el.value=S.settings[k];return}S.settings[k]=n}

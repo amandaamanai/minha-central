@@ -43,7 +43,8 @@ const subject = record({
 const score = { id, date, total: pos, correct: int, banca: optional(str) };
 const validators = {
   subjects: subject,
-  tasks: record({ id, area, title: str, due: date, done: bool, subj: str, notes: optional(str), period, doneAt: nullable(date), mark }),
+  tasks: record({ id, area, title: str, due: date, done: bool, subj: str, notes: optional(str), period, doneAt: nullable(date), mark, time: optional(value=>value===''||/^([01]\d|2[0-3]):[0-5]\d$/.test(value)),
+    status:optional(value=>['A fazer','Fazendo','Concluída','Entregue','Cancelada'].includes(value)), requested:optional(optDate) }),
   sessions: record({ id, area, date, subj: str, min: pos }),
   questions: value => record({ ...score, area, subj: id })(value) && value.correct <= value.total,
   errors: record({ id, area, date, subj: str, what: str, why: str, resolved: bool, topic: optional(str), fix: optional(str) }),

@@ -55,9 +55,10 @@ export function academicIndicators(state, events, reviews, date) {
 
 export function selectMission(events, date) {
   const priority = { rev: 2, study: 3, cycle: 4 };
+  const importance = item => (item.k?.priority==='Alta'?4:0)+(item.s?.weight||0)+(item.t?.weight||0);
   const ranks = event => ['task','work','correction'].includes(event.kind)
     ? (event.date < date ? 0 : diff(event.date, date) <= 7 ? 1 : Infinity)
     : (priority[event.kind] ?? Infinity);
   return events.filter(event => !event.done && ranks(event) < Infinity)
-    .sort((a, b) => ranks(a) - ranks(b) || (a.date || date).localeCompare(b.date || date) || (a.time || '23:59').localeCompare(b.time || '23:59'))[0] || null;
+    .sort((a, b) => ranks(a) - ranks(b) || (a.date || date).localeCompare(b.date || date) || (a.time || '23:59').localeCompare(b.time || '23:59') || importance(b)-importance(a))[0] || null;
 }

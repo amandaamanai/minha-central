@@ -12,3 +12,17 @@ export function allocateCycle(weights, minutes) {
   for (const { index } of shares.slice(0, remaining)) result[index]++;
   return result;
 }
+
+export function cycleWeights(subjects,questions,reviews,adaptive){
+  return subjects.map(subject=>{
+    const base=subject.weight||3;
+    if(!adaptive)return base;
+    const rows=questions.filter(item=>item.subj===subject.id);
+    const total=rows.reduce((sum,item)=>sum+item.total,0);
+    const correct=rows.reduce((sum,item)=>sum+item.correct,0);
+    const accuracyFactor=total>=20?(total-correct)/total:0;
+    const overdue=reviews.filter(item=>item.s.id===subject.id).length;
+    const pending=subject.topics.filter(item=>!item.studied).length;
+    return base*(1+accuracyFactor+Math.min(3,overdue)*0.15+Math.min(4,pending)*0.1);
+  });
+}

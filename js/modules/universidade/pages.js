@@ -1,5 +1,6 @@
 import { addDays, esc, fmtFull, hm, today } from '../../core/utils.js';
 import { dialog, field, select } from '../meuguru/forms.js';
+import { csvRows } from '../pessoal/report.js';
 import { weekDates } from '../dashboard/data.js';
 import { attendanceReport, attendanceStates, classesBetween, gradeReport, minutes, put } from './academic.js';
 
@@ -64,7 +65,7 @@ export function createAcademic({state,update,render,confirm}){
       delete values.semester;
       const apply=()=>update(next=>{
         const target=get(next.subjects,s.id);
-        requireValue(!s.academic||s.academic.unit===values.unit||(!s.absences&&!next.academics.attendance.some(item=>item.subject===s.id)),
+        requireValue((s.academic?.unit||'Horas')===values.unit||(!s.absences&&!next.academics.attendance.some(item=>item.subject===s.id)),
           'A unidade de frequência deve ser mantida enquanto houver registros.');
         if(sem)target.semesterId=sem;else delete target.semesterId;
         target.academic=numeric(values,['hours','credits','frequency','minimum','finalWeight']);
@@ -104,7 +105,7 @@ export function createAcademic({state,update,render,confirm}){
     ],(raw,data)=>({...numeric(raw,['weight','max']),score:raw.score===''?null:Number(raw.score),topics:data.getAll('topic')}),item?.id);
     const subject=panel.querySelector('[name=subject]');
     const list=panel.querySelector('[data-ac-topics] div');
-    const fill=()=>{list.innerHTML=check('topic',choices(get(options,subject.value).topics),'topic' in (item||{})?item.topic:item?.topics||[])||empty;};
+    const fill=()=>{list.innerHTML=check('topic',choices(get(options,subject.value).topics),item?.subject===subject.value?item.topics:[])||empty;};
     subject.addEventListener('change',fill);fill();
   }
   function presence(item,subj,date){
@@ -189,6 +190,14 @@ export function createAcademic({state,update,render,confirm}){
     if(route==='notas'||route==='frequencia')return section(academicRoutes[route],semesterSelect())+(selected().map(route==='notas'?grades:frequency).join('')||section('Disciplinas',empty));
     if(route==='concursos-editais')return section('Concursos e editais',`<p>Preparação contínua disponível em <a href="#concurso">Concurso</a>.</p>${btn('contest-new','Novo concurso')}
       ${a.contests.map(item=>row(item.name,[esc(item.status),esc(item.board),dateLabel(item.date||item.expected),item.subjects.map(x=>esc(name(x.subject))+' × '+x.weight).join(', ')].join(' · '),btn('contest-edit','Editar',item.id))).join('')||empty}`);
+    if(route==='historico-academico')return section('Histórico acadêmico',`<p>Registro pessoal de estudos.</p><div class="row">${semesterSelect()}${btn('history-export','Exportar CSV')}<a href="#universidade">Cadastrar disciplina</a></div>
+      ${selected().map(s=>{
+        const profile=s.academic||defaults(s);
+        const grade=gradeReport(a.assessments.filter(item=>item.subject===s.id),profile);
+        const frequency=attendanceReport(a.attendance.filter(item=>item.subject===s.id),profile,s.absences||0);
+        return row(s.name,[esc(get(a.semesters,s.semesterId)?.name||'Sem semestre'),format(profile.hours)+' '+esc(profile.unit),
+          'Nota final '+format(grade.definitive),'Frequência '+(frequency.actual===null?'—':format(frequency.actual)+'%'),grade.status].join(' · '));
+      }).join('')||empty}`);
     return section(academicRoutes[route],`${btn('semester-new','Novo semestre')}
       ${a.semesters.map(item=>row(item.name,`${dateLabel(item.start)} a ${dateLabel(item.end)} · ${item.closed?'Encerrado':item.id===a.active?'Ativo':item.start>today()?'Futuro':'Disponível'}
         · ${esc(item.course)} · ${esc(item.institution)}`,btn('semester-edit','Editar',item.id)+btn('semester-select','Consultar',item.id)
@@ -196,6 +205,29 @@ export function createAcademic({state,update,render,confirm}){
       section('Disciplinas do período',semesterSelect()+selected().map(item=>row(item.name,
         esc(get(a.semesters,item.semesterId)?.name||'Sem semestre')+' · '+hm(state().sessions.filter(x=>x.subj===item.id).reduce((sum,x)=>sum+x.min,0)),
         btn('profile','Configurar disciplina',item.id))).join(''));
+  }
+  function cycleForm(){
+    const cycle=state().academics.cycle||{adaptive:false,members:[],excluded:[],rounds:[]};
+    dialog('Configurar ciclo',`<div class="mg-form-grid">${num('Minutos por ciclo','duration',state().settings.cycleMin,1)}
+      ${select('Modalidade','adaptive',[['no','Proporcional'],['yes','Adaptativa']],cycle.adaptive?'yes':'no')}
+      <fieldset><legend>Matérias participantes (vazio inclui todas)</legend>${check('member',choices(subjects('con')),cycle.members)}</fieldset>
+      <p>Meta diária ajustável nas configurações. Rodadas registradas: ${cycle.rounds.length}.</p></div>`,data=>update(next=>{
+      next.settings.cycleMin=Number(data.get('duration'));
+      next.academics.cycle={...cycle,adaptive:data.get('adaptive')==='yes',members:data.getAll('member')};
+    }));
+  }
+  function exportHistory(){
+    const lines=selected().map(s=>{
+      const profile=s.academic||defaults(s);
+      const report=gradeReport(state().academics.assessments.filter(item=>item.subject===s.id),profile);
+      const attendance=attendanceReport(state().academics.attendance.filter(item=>item.subject===s.id),profile,s.absences||0);
+      return [get(state().academics.semesters,s.semesterId)?.name||'',s.name,profile.hours,profile.unit,report.definitive??'',attendance.actual??'',report.status];
+    });
+    const content=csvRows(['Semestre','Disciplina','Carga','Unidade','Nota final','Frequência registrada (%)','Situação'],lines);
+    const url=URL.createObjectURL(new Blob([content],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');
+    link.href=url;link.download='historico-academico.csv';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function onClick(action,id){
     const a=state().academics,s=get(state().subjects,id);
@@ -212,6 +244,7 @@ export function createAcademic({state,update,render,confirm}){
       'assessment-new':()=>assessment(null,id),'assessment-edit':()=>assessment(get(a.assessments,id)),
       'attendance-new':()=>presence(null,...id.split('|')),'attendance-edit':()=>presence(get(a.attendance,id)),
       simulate:()=>simulationForm(s),'contest-new':()=>contestForm(),'contest-edit':()=>contestForm(get(a.contests,id)),
+      'cycle-config':cycleForm,'history-export':exportHistory,
       commitment:()=>form('Novo compromisso','commitments',[field('Título','title','','text','required'),day('Data','date',id||today(),true),
         field('Horário','time','','time'),select('Área','area',[['uni','Universidade'],['con','Concurso'],['life','Vida pessoal']]),text('Observações','notes')],raw=>raw)
     };

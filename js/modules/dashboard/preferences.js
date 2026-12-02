@@ -25,7 +25,8 @@ export const cards = [
   ['personal-debts', 'Dívidas', 'financas', 'side'],
   ['personal-projection', 'Projeção de saldo', 'financas', 'side'],
   ['future-finance', 'Caixinhas', 'financas', 'side'],
-  ['future-health', 'Metas de hábitos e treinos', 'vida', 'side']
+  ['future-health', 'Metas de hábitos e treinos', 'vida', 'side'],
+  ['overdue','Atividades acadêmicas atrasadas','estudos','side']
 ];
 
 export const modules = [

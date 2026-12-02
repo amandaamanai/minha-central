@@ -65,7 +65,7 @@ function missionView(item, date, markBar) {
     <h3 class="mission-name">${esc(item.title)}</h3><p class="muted small">${esc(eventDetails(item))}</p>
     ${markBar(item.k?.mark || item.t?.mark, item.s?.color)}
     <div class="row mission-actions">${work ? `<button class="pri sm" data-mg="details" data-id="${item.activityId}">Abrir atividade</button>` : `<button class="pri sm" data-act="${action}" data-id="${item.id}">${actionLabel}</button>`}
-    <button class="sm" data-act="mission-skip" data-id="${item.id}">Outra missão</button><button class="sm" data-act="mission-skip" data-id="${item.id}">Adiar nesta sessão</button>
+    ${item.kind==='task'||item.kind==='study'?`<button class="sm" data-act="mission-focus" data-id="${item.id}">Iniciar estudo</button>`:''}<button class="sm" data-act="mission-skip" data-id="${item.id}">Outra missão</button><button class="sm" data-act="mission-skip" data-id="${item.id}">Adiar nesta sessão</button>
     ${item.kind !== 'cycle' && !work ? `<button class="sm ghost" data-act="mark" data-id="${item.id}">Onde parei</button>` : ''}</div>`;
 }
 
@@ -120,6 +120,10 @@ export function dashboardView({ state, demoSession, date, selected, events, revi
     con: () => academicCard('con', reportAcademic.con),
     mission: () => missionView(mission, date, markBar),
     agenda: () => `<div class="row sb">${title('Agenda integrada', 'cal')}<time datetime="${selected}" class="tag">${longDate.format(parse(selected))}</time></div><div class="row">${filters.map(([key,label])=>`<button class="sm" data-act="agenda-filter" data-id="${key}" aria-pressed="${key==='all'?agendaAreas.size===5:agendaAreas.has(key)}">${label}</button>`).join('')}</div><button class="sm" data-ac="commitment" data-id="${selected}">Novo compromisso</button>${renderItems(agenda)}`,
+    overdue: () => {
+      const late=events.filter(item=>item.kind==='task'&&academic(item)&&!item.done&&item.date<date);
+      return `${title('Atividades atrasadas','file')}<p>${late.length} atividades acadêmicas</p><a href="#atividades-academicas">Ver atividades</a>`;
+    },
     upcoming: () => `${title('Próximas provas', 'cal')}${upcoming.length
       ? `<ul class="upcoming-list">${upcoming.map(event => `<li><time datetime="${event.date}">${fmt(event.date)}</time><span>${esc(event.title)}<small>${labels[event.kind]}</small></span></li>`).join('')}</ul>`
       : '<p class="muted small">Nenhuma prova nos próximos 7 dias.</p>'}<a class="quiet-link" href="#calendario">Ver agenda integrada ${icon('chevron', 15)}</a>`,

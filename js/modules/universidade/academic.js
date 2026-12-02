@@ -50,7 +50,13 @@ export function validateAcademics(data,subjects) {
   check(data.exceptions.every(item=> (!item.lesson||lessons.has(item.lesson)) &&
     (item.action==='cancel'||Boolean(item.lesson&&item.alternate&&item.start&&item.end&&item.start<item.end))));
   check(new Set(data.exceptions.map(item=>item.lesson+':'+item.date)).size===data.exceptions.length);
-  check(data.assessments.every(item=>item.score===null||item.score<=item.max));
+  check(data.assessments.every(item=>(item.score===null||item.score<=item.max)&&
+    item.topics.every(topic=>subjects.find(subject=>subject.id===item.subject).topics.some(value=>value.id===topic))));
+  if(data.cycle!==undefined){
+    check(record(data.cycle,{adaptive:value=>typeof value==='boolean',members:value=>Array.isArray(value)&&value.every(id),
+      excluded:value=>Array.isArray(value)&&value.every(id),rounds:value=>Array.isArray(value)&&value.every(round=>
+        record(round,{start:validDay,end:validDay,subjects:items=>Array.isArray(items)&&items.every(item=>record(item,{id,name:text,target:number,done:number}))}))}));
+  }
   check(data.attendance.every(item=>item.present<=item.duration));
   for(const item of subjects){
     const profile=item.academic;
@@ -106,7 +112,7 @@ export function gradeReport(rows,profile,simulation={}){
   const normal=items.filter(item=>method!=='final'||item.type!=='Prova final');
   const final=method==='final'?items.find(item=>item.type==='Prova final'):null;
   const value=(item,score)=>method==='sum'?score:10*score/item.max;
-  const weight=item=>method==='weighted'?item.weight:1;
+  const weight=item=>['weighted','final'].includes(method)?item.weight:1;
   function average(list,score){
     const scored=list.filter(item=>score(item)!==null);
     const weights=scored.reduce((sum,item)=>sum+weight(item),0);
@@ -116,7 +122,8 @@ export function gradeReport(rows,profile,simulation={}){
   const finalWeight=(profile?.finalWeight??50)/100;
   const combine=(normal,exam)=>normal===null||exam===null?normal:normal*(1-finalWeight)+exam*finalWeight;
   const partial=average(normal,item=>item.score);
-  const estimated=combine(average(normal,item=>item.score??simulation[item.id]??null),final?final.score??simulation[final.id]??null:null);
+  const finalScore=final?(final.score??simulation[final.id]??null):null;
+  const estimated=combine(average(normal,item=>item.score??simulation[item.id]??null),finalScore===null?null:10*finalScore/final.max);
   const pending=normal.filter(item=>item.score===null);
   const best=combine(average(normal,item=>item.score??item.max),final?(final.score??final.max)*10/final.max:null);
   const initial=average(normal,item=>item.score??0);
