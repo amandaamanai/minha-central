@@ -703,7 +703,7 @@ function todayItems(date, plans, reviews) {
 
 function agendaRow(item) {
   const col = item.area === 'work' ? '#6C4187' : item.s?.color || '#386075';
-  const glyph = { lesson:'cal', manual:'cal', session:'clock', mock:'file', rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', 'personal-finance':'wallet', work:'briefcase', correction:'repeat' }[item.kind];
+  const glyph = { lesson:'cal', planned:'clock', workout:'activity', habit:'check', manual:'cal', session:'clock', mock:'file', rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', 'personal-finance':'wallet', work:'briefcase', correction:'repeat' }[item.kind];
   let action = '';
   if (item.kind === 'personal-finance') action = `<button type="button" class="sm" data-pf="calendar-link" data-id="${item.date}">Ver calendário pessoal</button>`;
   else if (item.kind === 'finance') action = `<button type="button" class="sm" data-fin="calendar-link" data-id="${item.date}">Ver calendário financeiro</button>`;
@@ -805,7 +805,7 @@ const eventsBetween=(from,to)=>[
   ...personalEvents(S.personal),...routineEvents(S.routine,from,to),...lifeEvents(S.life,from,to)
 ].filter(item=>item.date>=from&&item.date<=to);
 const events = () => {
-  const [from,to]=[dashboardDate,calSel,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);
+  const [from,to]=[dashboardDate,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);
   const finish=addDays(to,35);
   return [...eventsBetween(addDays(from,-35),finish),
     ...academicEvents(S,nextReview).filter(item=>item.date<addDays(from,-35)||item.date>finish)];

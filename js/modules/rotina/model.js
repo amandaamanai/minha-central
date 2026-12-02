@@ -113,7 +113,7 @@ export function planRoutine(routine,candidates,events,start,end,{now=today(),clo
     load.set(key,(load.get(key)||0)+minute(event.finish)-minute(event.time));
   }
   const queue=[...new Map(candidates.filter(item=>!seen.has(item.id)).map(item=>[item.id,item])).values()]
-    .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||
+    .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(a.deadline||'24:00').localeCompare(b.deadline||'24:00')||
       (b.priority||0)-(a.priority||0)||routine.order.indexOf(a.area)-routine.order.indexOf(b.area));
   const suggestions=[],waiting=[];
   for(const item of queue){

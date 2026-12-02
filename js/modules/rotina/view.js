@@ -1,4 +1,4 @@
-import {addDays,esc,fmtFull,hm,parse,today} from '../../core/utils.js';
+import {addDays,esc,fmtFull,hm,parse,today,ymd} from '../../core/utils.js';
 import {weekDates} from '../dashboard/data.js';
 import {dialog,field,select,notify} from '../meuguru/forms.js';
 import {put} from '../universidade/academic.js';
@@ -15,7 +15,7 @@ const note=(name,key,value='')=>`<label>${name}<textarea name="${key}">${esc(val
 const checks=(name,key,set)=>`<fieldset><legend>${name}</legend><div class="row">${weekNames.map((item,index)=>`<label><input type="checkbox" name="${key}" value="${index}"${set.includes(index)?' checked':''}> ${item}</label>`).join('')}</div></fieldset>`;
 const accuracy=(start,end)=>Math.max(0,minute(end)-minute(start));
 export function createRoutine({state,update,render,events,candidates,focus}){
-  let date=today(),mode='week',draft=[],waiting=[],generated=false,drag='',moved='';
+  let date=today(),mode='week',draft=[],waiting=[],generated=false,drag='';
   const routine=()=>state().routine;
   const byId=(list,id)=>routine()[list].find(item=>item.id===id);
   const problem=message=>{throw new Error(message);};
@@ -63,8 +63,8 @@ export function createRoutine({state,update,render,events,candidates,focus}){
     const value={...item,...raw,locked:raw.locked==='true'};
     if(value.start>=value.end)problem('O fim deve ser posterior ao início.');
     if(value.due&&(value.date>value.due&&value.due>=today()||value.date===value.due&&value.deadline&&value.end>value.deadline))problem('O bloco ultrapassa o prazo.');
-    const existing=events(value.date,value.date).filter(event=>event.kind!=='planned'||event.id!==id);
-    if(!value.locked&&existing.some(event=>event.time&&event.finish&&value.start<event.finish&&event.time<value.end))problem('Esse horário conflita com outro compromisso.');
+    const existing=events(value.date,value.date).filter(event=>event.kind!=='planned'||event.id!==(item?.replaces||id));
+    if(existing.some(event=>event.time&&event.finish&&value.start<event.finish&&event.time<value.end))problem('Esse horário conflita com outro compromisso.');
     if(proposed){draft=draft.map(row=>row.id===id?{...value,id}:row);render();}
     else update(next=>put(next.blocks,value,id));
   }
@@ -80,21 +80,38 @@ export function createRoutine({state,update,render,events,candidates,focus}){
   function plan(){
     flow('Gerar planejamento',[
       select('Período','preset',[['today','Hoje'],['tomorrow','Amanhã'],['week','Próximos 7 dias'],['custom','Personalizado']]),
+      select('Tipo de plano','action',[['new','Adicionar novos blocos'],['move','Reorganizar pendências de hoje']]),
       day('De (personalizado)','start',date),day('Até (personalizado)','end',addDays(date,6))
     ],raw=>{
       const start=raw.preset==='custom'?raw.start:raw.preset==='tomorrow'?addDays(today(),1):today();
       const end=raw.preset==='custom'?raw.end:raw.preset==='week'?addDays(today(),6):start;
-      const result=planRoutine(routine(),candidates(start,end),events(start,end),start,end,{goals:{uni:state().settings.uniGoal,con:state().settings.conGoal}});
+      const relocating=raw.action==='move';
+      const rows=events(start,end);
+      const pending=relocating?rows.filter(item=>item.kind==='planned'&&item.date===today()&&!item.locked&&!item.done):[];
+      const origins=new Map(pending.map(item=>[item.source||item.id,item]));
+      const plannedSources=new Set(origins.keys());
+      const items=[...pending.map(item=>({id:item.source||item.id,title:item.title,area:item.area,due:item.due,deadline:item.deadline,
+        duration:accuracy(item.time,item.finish),subject:item.subject,topic:item.topic,reason:item.notes||'Bloco pendente'})),
+        ...candidates(start,end).filter(item=>!plannedSources.has(item.id))];
+      const result=planRoutine(routine(),items,rows.filter(item=>!pending.includes(item)),start,end,{goals:{uni:state().settings.uniGoal,con:state().settings.conGoal}});
+      for(const item of result.suggestions)if(origins.has(item.source))item.replaces=origins.get(item.source).id;
       generated=true;draft=result.suggestions;waiting=result.waiting;render();
     },'Gerar sugestões');
   }
   function accept(ids){
     const selected=draft.filter(item=>ids.includes(item.id));
     const existing=events(selected.map(item=>item.date).sort()[0]||date,selected.map(item=>item.date).sort().at(-1)||date);
-    const bad=conflicts([...existing,...selected.map(item=>({...item,time:item.start,finish:item.end}))]);
+    const replacedIds=new Set(selected.map(item=>item.replaces).filter(Boolean));
+    const bad=conflicts([...existing.filter(item=>item.kind!=='planned'||!replacedIds.has(item.id)),...selected.map(item=>({...item,time:item.start,finish:item.end}))]);
     if(selected.some(item=>bad.has(item.id)))problem('Há sugestões em conflito. Ajuste os horários antes de aceitar.');
     update(next=>{
-      for(const item of selected)if(!next.blocks.some(row=>row.source&&row.source===item.source&&row.status!=='Cancelado'))put(next.blocks,item);
+      for(const {replaces,...item} of selected){
+        const old=next.blocks.find(row=>row.id===replaces);
+        if(replaces){
+          if(!old||old.locked||old.status!=='Pendente')problem('O bloco original foi alterado. Gere novamente o plano.');
+          put(next.blocks,{...item,source:old.source},old.id);
+        }else if(!next.blocks.some(row=>row.source&&row.source===item.source&&row.status!=='Cancelado'))put(next.blocks,item);
+      }
     });
     draft=draft.filter(item=>!ids.includes(item.id));render();
   }
@@ -150,7 +167,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
         <div class="row">${btn('window-edit','Editar',item.id)}${btn('window-delete','Excluir',item.id)}</div></div>`).join('')||'<p>Nenhum horário cadastrado.</p>'}`);
   }
   function navigate(offset){
-    if(mode==='month'){const value=parse(date.slice(0,7)+'-01');value.setMonth(value.getMonth()+offset);date=value.toISOString().slice(0,10);}
+    if(mode==='month'){const value=parse(date.slice(0,7)+'-01');value.setMonth(value.getMonth()+offset);date=ymd(value);}
     else date=addDays(date,offset*(mode==='week'?7:1));
     render();
   }
@@ -180,7 +197,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
   document.addEventListener('dragstart',event=>{drag=event.target.closest('[data-movable]')?.dataset.movable||'';if(drag)event.dataTransfer.setData('text/plain',drag);});
   document.addEventListener('dragover',event=>{if(drag&&event.target.closest('[data-drop-day]'))event.preventDefault();});
   document.addEventListener('drop',event=>{
-    moved=event.target.closest('[data-drop-day]')?.dataset.dropDay;
+    const moved=event.target.closest('[data-drop-day]')?.dataset.dropDay;
     if(moved&&drag){event.preventDefault();blockForm(drag,false,moved);}
     drag='';
   });

@@ -173,11 +173,21 @@ export function createAcademic({state,update,render,confirm}){
     const last=events.length?Math.ceil(Math.max(...events.map(item=>minutes(item.finish)))/60)*60:540;
     const hours=Array.from({length:(last-first)/60},(_,index)=>first+index*60);
     const bad=event=>events.some(item=>item.id!==event.id&&item.date===event.date&&item.time<event.finish&&event.time<item.finish);
+    const lanes=date=>{
+      const ends=[];
+      const rows=events.filter(item=>item.date===date).map(item=>{
+        let index=ends.findIndex(end=>end<=item.time);
+        if(index<0)index=ends.length;
+        ends[index]=item.finish;
+        return {item,index};
+      });
+      return rows.map(row=>({...row,laneCount:ends.length}));
+    };
     const clock=value=>String(Math.floor(value/60)).padStart(2,'0')+':00';
     const timeline=`<div class="ac-timeline" style="--days:${Math.max(1,visible.length)};--hours:${hours.length}">
       <div></div>${visible.map(date=>`<h3 class="${date===today()?'ac-current':''}">${weekdays[new Date(date+'T12:00').getDay()]} ${date.slice(8)}</h3>`).join('')}
       <div class="ac-clock">${hours.map(hour=>`<span>${clock(hour)}</span>`).join('')}</div>
-      ${visible.map(date=>`<div class="ac-lane">${events.filter(item=>item.date===date).map(item=>`<div class="ac-slot" style="--subject:${esc(item.s.color)};--offset:${(minutes(item.time)-first)/60};--span:${(minutes(item.finish)-minutes(item.time))/60}">
+      ${visible.map(date=>`<div class="ac-lane">${lanes(date).map(({item,index,laneCount})=>`<div class="ac-slot" style="--lane:${index};--lane-count:${laneCount};--subject:${esc(item.s.color)};--offset:${(minutes(item.time)-first)/60};--span:${(minutes(item.finish)-minutes(item.time))/60}">
         <b>${esc(item.title)}</b><p class="small">${item.time}–${item.finish} · ${esc(item.detail)}</p>
         ${bad(item)?'<p class="pf-warning">Conflito de horário</p>':''}${btn('exception','Alterar esta aula',item.lesson+'|'+item.scheduled)}
       </div>`).join('')}</div>`).join('')}</div>`;

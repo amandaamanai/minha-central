@@ -30,7 +30,7 @@
 .ac-clock,.ac-lane {height:calc(var(--hours) * var(--hour-height));position:relative}
 .ac-clock span {height:var(--hour-height);display:block;font-size:.8rem}
 .ac-lane {background:repeating-linear-gradient(to bottom,#f8faff 0,#f8faff calc(var(--hour-height) - 1px),var(--line) calc(var(--hour-height) - 1px),var(--line) var(--hour-height))}
-.ac-slot {position:absolute;top:calc(var(--offset) * var(--hour-height));min-height:2rem;height:calc(var(--span) * var(--hour-height));inset-inline:0;
+.ac-slot {position:absolute;top:calc(var(--offset) * var(--hour-height));min-height:2rem;height:calc(var(--span) * var(--hour-height));inset-inline-start:calc(var(--lane) * 100% / var(--lane-count));width:calc(100% / var(--lane-count));
   border-inline-start:4px solid var(--subject);border-radius:.45rem;background:#edf1fc;padding:.25rem .35rem;overflow:auto;font-size:.8rem}
 .ac-slot:focus-within,.ac-slot:hover {z-index:1}
 .ac-list-fallback {display:none}
