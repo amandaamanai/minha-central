@@ -819,9 +819,9 @@ const eventsBetween=(from,to)=>[
 ].filter(item=>item.date>=from&&item.date<=to);
 const events = () => {
   const [from,to]=[dashboardDate,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);
-  const finish=addDays(to,35);
-  return [...eventsBetween(addDays(from,-35),finish),
-    ...academicEvents(S,nextReview).filter(item=>item.date<addDays(from,-35)||item.date>finish)];
+  const start=addDays(from,-35),finish=addDays(to,35);
+  const otherAcademic=[...academicEvents(S,nextReview),...academicAgenda(S,today(),today()).filter(item=>item.kind==='exam')];
+  return [...eventsBetween(start,finish),...otherAcademic.filter(item=>item.date<start||item.date>finish)];
 };
 function routineCandidates(from,to){
   const available=eventsBetween(addDays(from,-90),to);
