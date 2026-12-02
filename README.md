@@ -9,6 +9,16 @@ Aplicativo de organização pessoal com visão geral personalizável, agenda int
 - No desktop, recolha o menu lateral pelo botão inferior. No celular, use **Hoje**, **Estudos**, **Trabalho**, **Finanças** e **Mais**. A opção **Mais** lista todas as áreas.
 - Use **+ Novo** para cadastrar disciplinas, matérias, atividades, tempo, questões e simulados. Em **Configurações**, o nome de exibição é opcional e aparece na saudação.
 
+## Universidade e Concurso
+
+A Visão geral começa no **Painel acadêmico**, com Universidade, Concurso e Agenda integrada. A personalização oferece um painel completo, seleção individual de cartões e recuperação da configuração anterior quando houve migração. A semana permite selecionar o dia e alternar categorias da agenda.
+
+Em **Universidade**, cadastre e ative um semestre e vincule suas disciplinas. Disciplinas legadas ficam sem semestre até que você faça essa associação. Horários respeitam o período letivo e aceitam cancelamentos ou remarcações individuais. Avaliações podem compartilhar conteúdos. A tela de notas separa resultados registrados e simulações, e a frequência usa a unidade escolhida por disciplina.
+
+Em **Concurso**, matérias, conteúdos, questões, revisões e simulados funcionam em preparação contínua. Editais são opcionais. O ciclo pode ser proporcional ou adaptativo e mantém as sessões registradas.
+
+Confira o [guia acadêmico](docs/academico.md) para as regras de migração e cálculo.
+
 ## MeuGuru
 
 - Em **Trabalho → MeuGuru**, selecione mês e ano para examinar a produção, a média por entrega e os gráficos. Prazos atuais e correções pendentes continuam visíveis ao consultar outro período.
@@ -85,7 +95,7 @@ Em **Sistema → Backup de dados** no desktop ou **Mais → Backup de dados** no
 
 **Carregar dados de exemplo** abre uma demonstração isolada na aba. Use **Remover exemplos e voltar aos meus dados** ou recarregue a página para voltar aos registros pessoais. Backups antigos que já misturaram exemplos e registros de estudo precisam de revisão individual antes de excluir itens.
 
-Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros, além das finanças pessoais. A aplicação importa backups dos esquemas 1 a 6. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 6 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
+Os backups incluem as preferências do dashboard e do menu, o nome de exibição e os registros do MeuGuru e seus lançamentos financeiros, além das finanças pessoais. A aplicação importa backups dos esquemas 1 a 7. Na mesma origem, a chave `minha-central-v2` continua a ser usada para localizar os dados da Fase 01. A leitura migra o estado para o esquema 7 em memória e a próxima gravação persiste o novo formato. Se a chave da Fase 01 estiver ausente, a aplicação consulta a chave legada `painel-estudos-v1` e preserva essa entrada.
 
 Se mudar de domínio, protocolo, porta, perfil ou dispositivo, os dados da outra origem não são acessíveis. Caso os dados só estejam no navegador anterior, mantenha o protótipo acessível e exporte o valor da chave `painel-estudos-v1` pelas ferramentas de armazenamento do próprio navegador. Salve esse valor como JSON em local privado e importe pela Minha Central. Dados disponíveis apenas na nuvem anterior precisam primeiro chegar ao navegador do protótipo.
 

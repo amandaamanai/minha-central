@@ -22,7 +22,11 @@ Contas bancárias, receitas, despesas, cartões, compras parceladas, faturas, d�
 
 ## Fase 6 — Universidade e Concurso
 
-Organizar semestres letivos e histórico acadêmico, cadastrar os horários fixos das aulas e aprimorar o planejamento de estudos.
+Organizar semestres, grade semanal, histórico acadêmico, avaliações, notas e frequência. Priorizar estudos na Visão geral e integrar aulas e prazos à agenda. Ampliar Concurso em preparação contínua.
+
+## Fase 7 — Planejamento avançado da rotina e Agenda integrada
+
+Planejar a rotina a partir de disponibilidades, compromissos fixos, estudos, trabalho, finanças e treinos.
 
 ## Fases posteriores
 - **Vida pessoal e agenda**. Adicionar treinos, hábitos e novos tipos de eventos ao calendário, com planejamento manual e automático.
