@@ -26,3 +26,12 @@ export function cycleWeights(subjects,questions,reviews,adaptive){
     return base*(1+accuracyFactor+Math.min(3,overdue)*0.15+Math.min(4,pending)*0.1);
   });
 }
+
+export function splitSessions(total,min,max){
+  if(!Number.isInteger(total)||!Number.isInteger(min)||!Number.isInteger(max)||min<1||max<min||total<0)return null;
+  if(total===0)return [];
+  const count=Math.ceil(total/max);
+  if(count*min>total)return null;
+  const base=Math.floor(total/count),extra=total%count;
+  return Array.from({length:count},(_,index)=>base+(index<extra?1:0));
+}

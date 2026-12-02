@@ -29,7 +29,7 @@ import { uid, esc, pad, ymd, parse, today, addDays, diff, fmt, fmtFull, rel, saf
 import { icon } from './components/icons.js';
 import { modal, confirmBox } from './components/dialog.js';
 import { capReview, scheduleReview, reviewDate, reviewIsDue } from './modules/revisoes/schedule.js';
-import { allocateCycle, cycleWeights } from './modules/concurso/cycle.js';
+import { allocateCycle, cycleWeights, splitSessions } from './modules/concurso/cycle.js';
 import { distributeTopics, studyDays } from './modules/universidade/planning.js';
 import { gradeSum, attendance } from './modules/universidade/records.js';
 
@@ -366,13 +366,15 @@ function cycleData() {
   return members.map((s, index) => {
     const target = targets[index];
     const done = S.sessions.filter(session => session.subj === s.id && session.date >= start && (!config?.excluded?.includes(session.id))).reduce((sum, session) => sum + session.min, 0);
-    return { s, target, done, left: Math.max(0, target - done) };
+    const left=Math.max(0,target-done);
+    return {s,target,done,left,blocks:splitSessions(target,config?.minSession||1,config?.maxSession||S.settings.cycleMin)};
+
   });
 }
 const nextCycle = () => {
   const config=S.academics.cycle;
   if(config?.days?.length&&!config.days.includes(parse(today()).getDay()))return null;
-  return cycleData().filter(row=>row.left>0).sort((a,b)=>
+  return cycleData().filter(row=>row.left>0&&row.blocks).sort((a,b)=>
     Number(b.s.id===config?.priority)-Number(a.s.id===config?.priority)||b.left-a.left)[0]||null;
 };
 const planMap = () => {
@@ -490,9 +492,13 @@ function vEdital(){
 function vCiclo(){
   const c=cycleData();
   if(!c.length)return '<div class="empty"><h3>Sem matérias no ciclo</h3><p>Cadastre as matérias do concurso e dê um peso a cada uma. O ciclo divide o tempo da rodada de acordo com esses pesos.</p></div>';
+  const unavailable=c.filter(item=>!item.blocks);
+  const history=S.academics.cycle?.rounds||[];
   const nc=nextCycle(),start=S.cycleStart||today(),tot=c.reduce((a,x)=>a+x.target,0),dn=c.reduce((a,x)=>a+Math.min(x.done,x.target),0);
-  return `<div class="card con" style="margin-bottom:16px"><div class="row sb"><h2>Rodada atual</h2><span class="tag con">desde ${fmt(start)}</span></div><p style="margin:8px 0">${nc?`Estude agora: <b>${esc(nc.s.name)}</b>. Faltam ${hm(nc.left)} nesta matéria.${S.academics.cycle?.maxSession?` Sessão sugerida de ${hm(Math.min(nc.left,S.academics.cycle.maxSession))}.`:''}`:c.some(item=>item.left>0)?'Hoje está fora dos dias disponíveis configurados.':'Rodada completa. Comece uma nova quando quiser.'}</p><div class="bar"><i style="width:${pct(dn,tot)}%;background:var(--con)"></i></div><p class="small muted" style="margin-top:6px">${hm(dn)} de ${hm(tot)}. O tempo registrado em cada matéria conta para a rodada.</p><div class="row" style="margin-top:12px"><button class="sm" data-ac="cycle-config">Configurar ciclo</button><button class="sm con" data-act="cycle-new">Começar nova rodada hoje</button>${nc?`<button class="sm" data-act="log-time" data-a="con" data-id="${nc.s.id}">Registrar tempo em ${esc(nc.s.name)}</button>`:''}</div></div>
-  <div class="card">${c.map(x=>`<div class="item"><div class="t"><span class="dot" style="background:${esc(x.s.color)}"></span><b>${esc(x.s.name)}</b> <span class="tag">peso ${sw(x.s)}</span><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,pct(x.done,x.target))}%;background:${esc(x.s.color)}"></i></div></div><span class="small">${hm(x.done)} / ${hm(x.target)}</span></div>`).join('')}<p class="hint" style="margin-top:8px">${S.academics.cycle?.adaptive?'Modo adaptativo: pesos, acertos a partir de 20 questões, revisões vencidas e conteúdos pendentes.':'Modo proporcional aos pesos das matérias.'}</p></div>`;
+  return `<div class="card con" style="margin-bottom:16px"><div class="row sb"><h2>Rodada atual</h2><span class="tag con">desde ${fmt(start)}</span></div><p style="margin:8px 0">${nc?`Estude agora: <b>${esc(nc.s.name)}</b>. Faltam ${hm(nc.left)} nesta matéria.${S.academics.cycle?.maxSession?` Sessão sugerida de ${hm(Math.min(nc.left,S.academics.cycle.maxSession))}.`:''}`:unavailable.length?'Ajuste os limites de sessão para completar a distribuição.':c.some(item=>item.left>0)?'Hoje está fora dos dias disponíveis configurados.':'Rodada completa. Comece uma nova quando quiser.'}</p><div class="bar"><i style="width:${pct(dn,tot)}%;background:var(--con)"></i></div><p class="small muted" style="margin-top:6px">${hm(dn)} de ${hm(tot)}. O tempo registrado em cada matéria conta para a rodada.</p><div class="row" style="margin-top:12px"><button class="sm" data-ac="cycle-config">Configurar ciclo</button><button class="sm con" data-act="cycle-new">Começar nova rodada hoje</button>${nc?`<button class="sm" data-act="log-time" data-a="con" data-id="${nc.s.id}">Registrar tempo em ${esc(nc.s.name)}</button>`:''}</div></div>
+  ${unavailable.length?`<p class="pf-warning">A duração do ciclo e os limites de sessão são incompatíveis para ${unavailable.map(item=>esc(item.s.name)).join(', ')}.</p>`:''}
+  <div class="card">${c.map(x=>`<div class="item"><div class="t"><span class="dot" style="background:${esc(x.s.color)}"></span><b>${esc(x.s.name)}</b> <span class="tag">peso ${sw(x.s)}</span><div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,pct(x.done,x.target))}%;background:${esc(x.s.color)}"></i></div></div><span class="small">${hm(x.done)} / ${hm(x.target)}${x.blocks?.length?' · '+x.blocks.map(hm).join(', '):''}</span></div>`).join('')}<p class="hint" style="margin-top:8px">${S.academics.cycle?.adaptive?'Modo adaptativo: pesos, acertos a partir de 20 questões, revisões vencidas e conteúdos pendentes.':'Modo proporcional aos pesos das matérias.'}</p></div>
+  <details class="card"><summary>Histórico de rodadas</summary>${history.map(item=>`<p>${fmtFull(item.start)} a ${fmtFull(item.end)} · ${hm(item.subjects.reduce((sum,row)=>sum+row.done,0))} estudados</p>`).join('')||'<p>Nenhuma rodada encerrada.</p>'}</details>`;
 }
 function mockChart(list){
   const l=[...list].sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);if(l.length<2)return '';
@@ -819,6 +825,7 @@ const events = () => {
 };
 function routineCandidates(from,to){
   const available=eventsBetween(addDays(from,-90),to);
+  const workouts=available.filter(item=>item.kind==='workout'&&!item.done&&!item.time&&item.date>=from&&item.date<=to);
   const eligible=available.filter(item=>!item.done&&['task','work','correction','rev'].includes(item.kind));
   return [...eligible.map(item=>({
     id:item.kind+':'+item.id, title:item.title, area:item.area, subject:item.s?.id, topic:item.t?.id,
@@ -827,7 +834,7 @@ function routineCandidates(from,to){
   })),...S.subjects.flatMap(s=>s.topics.filter(t=>!t.studied).map(t=>({
     id:'topic:'+t.id,title:t.name+' · '+s.name,area:s.area,subject:s.id,topic:t.id,due:topicExam(t,s),duration:t.estimate||25,
     period:s.period,priority:t.weight||3,reason:'Conteúdo pendente'
-  })))];
+  }))),...workouts.map(item=>({id:item.id,title:item.title,area:'life',from:item.date,due:item.date,duration:Number.parseInt(item.detail)||25,reason:'Treino programado'}))];
 }
 function commitProfessional(patch) {
   const next = { ...S, ...patch };

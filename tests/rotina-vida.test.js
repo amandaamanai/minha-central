@@ -71,3 +71,10 @@ test('importação hierárquica conta apenas folhas no progresso ponderado',()=>
   topics[0].studied=day;topics[1].studied=day;
   assert.deepEqual(topicProgress(topics,item=>item.id==='2'?2:1),{simple:33,weighted:50});
 });
+
+test('sessões preservam a duração do ciclo e sinalizam limites incompatíveis',async()=>{
+  const {splitSessions}=await import('../js/modules/concurso/cycle.js');
+  assert.deepEqual(splitSessions(125,20,50),[42,42,41]);
+  assert.equal(splitSessions(51,35,50),null);
+  assert.equal(splitSessions(14,15,60),null);
+});
