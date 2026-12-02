@@ -17,7 +17,7 @@ export function selectDate(selected, action, today) {
 export function academicEvents(state, nextReview) {
   const subjects = new Map(state.subjects.map(subject => [subject.id, subject]));
   return [
-    ...state.tasks.map(k => ({
+    ...state.tasks.filter(k=>k.status!=='Cancelada').map(k => ({
       id: k.id, kind: 'task', area: k.area, date: k.due, title: k.title, k,
       s: subjects.get(k.subj), time:k.time, period: k.time ? (k.time<'12:00'?'manha':k.time<'18:00'?'tarde':'noite') : k.period || subjects.get(k.subj)?.period, done: k.done
     })),

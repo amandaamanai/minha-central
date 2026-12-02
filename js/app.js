@@ -410,17 +410,34 @@ function vMock(){
   S.questions.filter(q=>q.area==='con').forEach(q=>addB(q.banca,q.total,q.correct));
   S.mocks.forEach(m=>addB(m.banca,m.total,m.correct));
   const bl=Object.values(B).sort((a,b)=>b.t-a.t);
+  const topics=new Map();
+  for(const item of S.questions.filter(item=>item.area==='con'&&item.topic)){
+    const key=(subj(item.subj)?.name||'Matéria')+' · '+item.topic;
+    if(!topics.has(key))topics.set(key,[]);
+    topics.get(key).push(item);
+  }
+  const topicSummary=[...topics].map(([name,items])=>({name,...acc(items)})).sort((a,b)=>(b.t-b.c)-(a.t-a.c));
   return `<div class="row sb" style="margin-bottom:12px"><div><h2>Simulados</h2><p class="muted small">Cronometre a prova inteira e registre o resultado ao finalizar.</p></div><div class="row"><button class="sm" data-act="log-q" data-a="con">Registrar questões</button><button class="con sm" data-act="mock-start"${M?' disabled':''}>Iniciar simulado</button><button class="sm" data-act="mock-add">Registrar sem cronômetro</button></div></div>
   ${ms.length>1?`<div class="card" style="margin-bottom:16px"><h3 style="margin-bottom:6px">Evolução dos acertos (%)</h3>${mockChart(S.mocks)}</div>`:''}
   <div class="card" style="margin-bottom:16px">${ms.length?ms.map(m=>{const p=pct(m.correct,m.total),mq=m.minutes&&m.total?(m.minutes/m.total).toFixed(1).replace('.',','):'';return `<div class="item"><div class="t"><b>${esc(m.name)}</b>${m.banca?` <span class="tag con">${esc(m.banca)}</span>`:''}<div class="small muted">${fmtFull(m.date)} · ${m.correct}/${m.total} acertos (${p}%)${m.minutes?' · '+m.minutes+' min, '+mq+' min por questão':''}${m.limit?` · ${m.minutes<=m.limit?'dentro do tempo':'passou '+(m.minutes-m.limit)+' min do limite'}`:''}</div></div><div class="row"><button class="sm ghost" data-act="mock-edit" data-id="${m.id}">Editar</button><button class="sm ghost danger" data-act="mock-del" data-id="${m.id}">Excluir</button></div></div>`}).join(''):'<p class="muted">Nenhum simulado registrado ainda.</p>'}</div>
-  <div class="card"><h2>Desempenho por banca</h2><p class="muted small" style="margin:4px 0 8px">Junta questões avulsas e simulados em que você informou a banca.</p>${bl.length?`<div class="overflow"><table><thead><tr><th>Banca</th><th>Questões</th><th>Acertos</th></tr></thead><tbody>${bl.map(b=>`<tr><td>${esc(b.n)}</td><td>${b.t}</td><td>${pct(b.c,b.t)}% (${b.c}/${b.t})</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Informe a banca ao registrar questões ou simulados para ver a comparação aqui.</p>'}</div>`;
+  <div class="card"><h2>Desempenho por banca</h2><p class="muted small" style="margin:4px 0 8px">Junta questões avulsas e simulados em que você informou a banca.</p>${bl.length?`<div class="overflow"><table><thead><tr><th>Banca</th><th>Questões</th><th>Acertos</th></tr></thead><tbody>${bl.map(b=>`<tr><td>${esc(b.n)}</td><td>${b.t}</td><td>${pct(b.c,b.t)}% (${b.c}/${b.t})</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Informe a banca ao registrar questões ou simulados para ver a comparação aqui.</p>'}</div>
+  <div class="card mg-section"><h2>Questões por conteúdo</h2>${topicSummary.map(item=>`<div class="item"><b>${esc(item.name)}</b><span>${item.c}/${item.t} acertos · ${item.t-item.c} erros</span></div>`).join('')||'<p class="muted">Informe o conteúdo nos registros de questões.</p>'}</div>`;
 }
+const errorFilters={};
 function vErr(a){
-  const l=S.errors.filter(e=>e.area===a).sort((x,y)=>(x.resolved-y.resolved)||y.date.localeCompare(x.date)),open=l.filter(e=>!e.resolved),by={};
+  const f=errorFilters[a]||{};
+  const l=S.errors.filter(e=>e.area===a&&(!f.subject||e.subj===f.subject)&&(!f.reason||e.why===f.reason)&&
+    (!f.topic||(e.topic||'').toLocaleLowerCase('pt-BR').includes(f.topic.toLocaleLowerCase('pt-BR')))&&
+    (!f.status||e.resolved===(f.status==='closed'))).sort((x,y)=>(x.resolved-y.resolved)||y.date.localeCompare(x.date)),open=l.filter(e=>!e.resolved),by=Object.create(null);
   open.forEach(e=>by[e.why]=(by[e.why]||0)+1);
   return `<div class="row sb" style="margin-bottom:12px"><div><h2>Caderno de erros</h2><p class="muted small">Anote por que errou e o que revisar. Marque como resolvido depois de estudar.</p></div><button class="pri sm" data-act="err-add" data-a="${a}">Registrar erro</button></div>
+  <form id="error-filters" data-area="${a}" class="card pf-fields"><label>Matéria <select name="subject"><option value="">Todas</option>${S.subjects.filter(s=>s.area===a).map(s=>`<option value="${esc(s.id)}"${f.subject===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label>Motivo <select name="reason"><option value="">Todos</option>${REASONS.map(reason=>`<option${f.reason===reason?' selected':''}>${esc(reason)}</option>`).join('')}</select></label>
+    <label>Conteúdo <input name="topic" value="${esc(f.topic||'')}"></label>
+    <label>Status <select name="status"><option value="">Todos</option><option value="open"${f.status==='open'?' selected':''}>Em aberto</option><option value="closed"${f.status==='closed'?' selected':''}>Resolvido</option></select></label>
+    <button class="sm" type="submit">Filtrar</button></form>
   ${open.length?`<div class="row" style="margin-bottom:12px">${Object.entries(by).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<span class="tag ${k===REASONS[0]?'warn':''}">${esc(k)}: ${v}</span>`).join('')}</div>`:''}
-  <div class="card">${l.length?l.map(e=>{const s=subj(e.subj);return `<div class="item"><div class="t"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:0"><input type="checkbox" style="width:auto;margin-top:4px" data-act="err-toggle" data-id="${e.id}"${e.resolved?' checked':''}><span><b${e.resolved?' style="text-decoration:line-through;color:var(--muted)"':''}>${esc(e.what)}</b><span class="small muted" style="display:block">${s?esc(s.name)+' · ':''}${e.topic?esc(e.topic)+' · ':''}${esc(e.why)} · ${fmt(e.date)}</span>${e.fix?`<span class="small" style="display:block;margin-top:2px">Revisar: ${esc(e.fix)}</span>`:''}</span></label></div><div class="row"><button class="sm ghost" data-act="err-edit" data-id="${e.id}" data-a="${a}">Editar</button><button class="sm ghost danger" data-act="err-del" data-id="${e.id}">Excluir</button></div></div>`}).join(''):'<p class="muted">Nenhum erro anotado ainda.</p>'}</div>`;
+  <div class="card">${l.length?l.map(e=>{const s=subj(e.subj);return `<div class="item"><div class="t"><label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:0"><input type="checkbox" style="width:auto;margin-top:4px" data-act="err-toggle" data-id="${e.id}"${e.resolved?' checked':''}><span><b${e.resolved?' style="text-decoration:line-through;color:var(--muted)"':''}>${esc(e.what)}</b><span class="small muted" style="display:block">${s?esc(s.name)+' · ':''}${e.topic?esc(e.topic)+' · ':''}${esc(e.why)} · ${fmt(e.date)}</span>${e.fix?`<span class="small" style="display:block;margin-top:2px">Revisar: ${esc(e.fix)}</span>`:''}</span></label></div><div class="row">${e.review?`<button class="sm" data-act="err-review-task" data-id="${e.id}">Criar tarefa de revisão</button>`:''}<button class="sm ghost" data-act="err-edit" data-id="${e.id}" data-a="${a}">Editar</button><button class="sm ghost danger" data-act="err-del" data-id="${e.id}">Excluir</button></div></div>`}).join(''):'<p class="muted">Nenhum erro anotado ainda.</p>'}</div>`;
 }
 
 /* Conquistas */
@@ -626,7 +643,9 @@ function tasksCard(a,tasks = S.tasks.filter(task => task.area === a).sort((x,y)=
 }
 function academicDeadlines() {
   const exams = events().filter(event => event.kind === 'exam' && event.area === 'uni' && event.date >= today()).sort((a,b) => a.date.localeCompare(b.date));
-  return tasksCard('uni') + `<section class="card" style="margin-top:16px"><h2>Próximas provas</h2>${exams.length ? exams.map(agendaRow).join('') : '<p class="muted">Nenhuma prova agendada.</p>'}</section>`;
+  const selected=new Set(academics.selected().map(item=>item.id));
+  const tasks=S.tasks.filter(item=>item.area==='uni'&&(!item.subj||selected.has(item.subj))).sort((a,b)=>Number(a.done)-Number(b.done)||a.due.localeCompare(b.due));
+  return academics.semesterSelect()+tasksCard('uni',tasks) + `<section class="card" style="margin-top:16px"><h2>Próximas provas</h2>${exams.length ? exams.map(agendaRow).join('') : '<p class="muted">Nenhuma prova agendada.</p>'}</section>`;
 }
 function topicRow(s,t){
   const link=safeUrl(t.url)?`<a class="small" href="${esc(safeUrl(t.url))}" target="_blank" rel="noopener">abrir aula</a>`:'';
@@ -742,6 +761,12 @@ function render(){
 }
 
 /* ---------- eventos ---------- */
+document.addEventListener('submit',event=>{
+  if(event.target.id!=='error-filters')return;
+  event.preventDefault();
+  errorFilters[event.target.dataset.area]=Object.fromEntries(new FormData(event.target));
+  render();
+});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT')return;
   const a=b.dataset.act,id=b.dataset.id,ar=b.dataset.a;
@@ -841,6 +866,14 @@ document.addEventListener('click',e=>{
     case 'mock-del':{const m=S.mocks.find(x=>x.id===id);confirmBox('Excluir o simulado "'+m.name+'"?','Excluir',()=>{S.mocks=S.mocks.filter(x=>x.id!==id);persist();render()});break}
     case 'err-add':errorForm(ar);break;
     case 'err-edit':errorForm(ar,S.errors.find(x=>x.id===id));break;
+    case 'err-review-task':{
+      const entry=S.errors.find(item=>item.id===id);
+      if(entry?.review&&!S.tasks.some(item=>item.sourceError===id)){
+        S.tasks.push({id:uid(),area:entry.area,subj:entry.subj,title:'Revisar · '+entry.what,due:entry.review,done:false,notes:entry.fix||'',sourceError:id});
+        persist();render();
+      }
+      break;
+    }
     case 'err-del':confirmBox('Excluir este erro do caderno?','Excluir',()=>{S.errors=S.errors.filter(x=>x.id!==id);persist();render()});break;
     case 'mark':{const o=S.tasks.find(k=>k.id===id)||(T()&&T().t);if(o)markForm(o);break}
     case 'task-done':{const k=S.tasks.find(x=>x.id===id);if(k){k.done=true;if(k.status)k.status='Concluída';k.doneAt=today();persist();render()}break}
