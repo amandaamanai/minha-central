@@ -1,6 +1,5 @@
+import { panel } from './modules/dashboard/painel.js';
 import {parseTopics,topicTree,topicProgress} from './modules/concurso/edital.js';
-import {lifeEvents} from './modules/vida/model.js';
-import {createLife,lifeRoutes} from './modules/vida/view.js';
 import {routineEvents} from './modules/rotina/model.js';
 import {createRoutine,routineRoutes} from './modules/rotina/view.js';
 import { academicAgenda, nextExam, migrateAcademics, classesBetween } from './modules/universidade/academic.js';
@@ -9,15 +8,9 @@ import { createPersonal, personalRoutes } from './modules/pessoal/controller.js'
 import { personalEvents } from './modules/pessoal/report.js';
 import { syncReceipts } from './modules/pessoal/model.js';
 import { migrate } from './core/migrations.js';
-import { createFinance } from './modules/ganhos/controller.js';
-import { financeAgenda } from './modules/ganhos/report.js';
-import { createWork, workRoutes } from './modules/meuguru/controller.js';
-import { workEvents } from './modules/meuguru/report.js';
 import { allRoutes, childFor, groupFor, navigationDirectory, renderNavigation } from './components/navigation.js';
 import { academicEvents, selectDate } from './modules/dashboard/data.js';
-import { dashboardView, eventDetails } from './modules/dashboard/view.js';
-import { openCustomizer } from './modules/dashboard/customize.js';
-import { futurePages, futureView } from './modules/dashboard/future.js';
+import { eventDetails } from './modules/dashboard/view.js';
 import { createView as configuracoesView } from './modules/configuracoes/view.js';
 import { createView as conquistasView } from './modules/conquistas/view.js';
 import { createView as progressoView } from './modules/progresso/view.js';
@@ -74,7 +67,7 @@ let tab = createRouter(allRoutes, next => {
   render();
   window.scrollTo(0, 0);
 });
-let openGroup = groupFor(tab), openChild = childFor(tab), dashboardDate = today(), expandedIndicators = false;
+let openGroup = groupFor(tab), openChild = childFor(tab), dashboardDate = today();
 let selSubj=null, calY=new Date().getFullYear(), calM=new Date().getMonth(), calSel=today();
 let focusSel={area:'uni',subj:''}, P=null, tickId=null, M=null;
 const REASONS=['Não sabia o conteúdo','Confundi conceitos','Erro de atenção','Faltou tempo','Chute'];
@@ -122,7 +115,6 @@ function showState(next) {
   P = null;
   M = null;
   routine.reset();
-  life.reset();
   render();
 }
 function replaceState(next, confirmed = false) {
@@ -612,9 +604,7 @@ function vGuia(){
   ${q('Concurso sem edital','Deixe a data em branco. O app usa só o espaçamento de revisões. O <b>Edital</b> pondera o progresso por pesos e o <b>Ciclo</b> divide o tempo entre as matérias.')}
   ${q('Notas, média e faltas','Em <b>Notas e frequência</b>, lance as avaliações com peso. O app calcula a média parcial e quanto falta tirar. Defina o limite de faltas para receber o aviso.')}
   ${q('Agenda e planejamento','Cadastre intervalos em Disponibilidade semanal. Em Agenda, gere sugestões, revise os horários e aceite os blocos desejados.')}
-  ${q('MeuGuru e contas de IA','Organize atividades no Kanban e mantenha as contas agrupadas por ferramenta. Confirme liberações, saques e recebimentos em Ganhos e recebimentos.')}
   ${q('Finanças','Configure saldos iniciais, cartões ou caixinhas com os valores que você informar. Concilie recebimentos confirmados com uma conta bancária.')}
-  ${q('Treinos e hábitos','Cadastre exercícios, organize os planos e registre o treino ao finalizar. A tabela semanal de hábitos aceita registros parciais.')}
   ${q('Privacidade','Os dados do navegador e os backups locais não são criptografados pelo aplicativo. O modo visual oculta valores nas páginas. Os valores permanecem nos formulários, arquivos exportados e dados armazenados.')}
   ${q('Salvamento','Os dados ficam neste navegador. Em <b>Backup de dados</b>, você pode exportar e restaurar cópias.')}
   </div>`;
@@ -689,30 +679,6 @@ function taskRow(k,showArea){
   const tag=k.done?'<span class="tag">feita</span>':n<0?`<span class="tag warn">atrasada ${-n}d</span>`:n<=2?`<span class="tag gold">${rel(k.due)}</span>`:`<span class="tag">${fmt(k.due)}</span>`;
   return `<div class="item"><div class="t"><label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:0"><input type="checkbox" style="margin-top:5px" data-act="task-toggle" data-id="${k.id}"${k.done?' checked':''}><span><b${k.done?' style="text-decoration:line-through;color:var(--muted)"':''}>${esc(k.title)}</b><span class="small muted" style="display:block">${s?`<span class="dot" style="background:${esc(col)}"></span>${esc(s.name)} · `:''}${showArea?esc(areaName(k.area))+' · ':''}entrega ${fmtFull(k.due)}${k.time?' · '+esc(k.time):''}${k.status?' · '+esc(k.status):''}${pn?' · '+pn:''}${k.notes?' · '+esc(k.notes):''}</span>${markBar(k.mark,col)}</span></label></div><div class="row">${tag}<button class="sm ghost" data-act="mark" data-id="${k.id}">Onde parei</button><button class="sm ghost" data-act="task-edit" data-id="${k.id}" data-a="${k.area}">Editar</button><button class="sm ghost danger" data-act="task-del" data-id="${k.id}">Excluir</button></div></div>`;
 }
-function todayItems(date, plans, reviews) {
-  const period = subject => subject?.period || '';
-  const items = reviews.map(({ t, s }) => ({
-    kind: 'rev', id: t.id, t, s, title: t.name, date: nextReview(t, s), period: period(s), due: true, area:s.area
-  }));
-  for (const { t, s } of topicsAll()) {
-    if (t.revs?.some(review => review.date === date)) items.push({ kind: 'rev', id: t.id, t, s, title: t.name, period: period(s), done: true });
-    if (t.studied === date) items.push({ kind: 'study', id: t.id, t, s, title: t.name, period: period(s), done: true });
-  }
-  for (const { t, s } of plans[date] || []) {
-    items.push({ kind: 'study', id: t.id, t, s, title: t.name, date: s.exam, period: period(s) });
-  }
-  const cycle = nextCycle();
-  if (cycle) items.push({ kind: 'cycle', id: cycle.s.id, s: cycle.s, title: 'Estudar ' + cycle.s.name,
-    detail: 'Faltam ' + hm(cycle.left), period: period(cycle.s) });
-  for (const k of S.tasks) {
-    if ((k.done && k.doneAt === date) || (!k.done && k.due <= date)) {
-      const s = subj(k.subj);
-      items.push({ kind: 'task', id: k.id, k, s, area:k.area, title: k.title, date: k.due, time:k.time, period:k.time?(k.time<'12:00'?'manha':k.time<'18:00'?'tarde':'noite'):k.period || period(s), done: k.done });
-    }
-  }
-  return items;
-}
-
 function agendaRow(item) {
   const col = item.area === 'work' ? '#6C4187' : item.s?.color || '#386075';
   const glyph = { lesson:'cal', planned:'clock', workout:'activity', habit:'check', manual:'cal', session:'clock', mock:'file', rev: 'repeat', study: 'play', task: 'file', cycle: 'target', exam: 'cal', finance:'wallet', 'personal-finance':'wallet', work:'briefcase', correction:'repeat' }[item.kind];
@@ -731,25 +697,10 @@ function agendaRow(item) {
   return `<div class="ti${item.done ? ' done' : ''}"><span class="bub" style="background:${tint(col)};color:${esc(col)}">${icon(glyph||'cal',18)}</span><div class="t"><b>${esc(item.title)}</b><div class="small muted">${esc([eventDetails(item), item.finish?'até '+item.finish:'', item.detail].filter(Boolean).join(' · '))}</div>${markBar(mark,col)}</div><div class="row">${markButton}${action}</div></div>`;
 }
 
-function periodBlocks(items) {
-  if (!items.length) return '<div class="agenda-empty"><span class="dash-icon">' + icon('cal', 24) + '</span><p>Nenhum compromisso para este dia.</p><a class="quiet-link" href="#calendario">Abrir agenda integrada</a></div>';
-  const periods = [...PERIODS, ['', 'Sem período definido']];
-  return periods.map(([key, label]) => {
-    const matching = items.filter(item => (item.period || '') === key);
-    return matching.length ? `<section class="per"><h3 class="perh">${label}</h3>${matching.map(agendaRow).join('')}</section>` : '';
-  }).join('');
-}
-
-const agendaAreas=new Set(['uni','con']);
-const excludedMissions=new Set();
 function vHoje() {
-  const date = today(), reviews = dueList(), plans = planMap();
-  const firstUse=S.settings.setup==='open'&&!personalState&&!S.subjects.length&&!S.work.activities.length&&!S.personal.accounts.length&&!S.life.habits.length;
-  return (firstUse?'<section class="card row sb"><a href="#primeiro-uso">Configurar a Minha Central</a><button class="sm" data-act="setup-skip">Agora não</button></section>':'')+dashboardView({
-    state: S, demoSession: Boolean(personalState), date, selected: dashboardDate, events: events(), reviews, plans,
-    todayItems: () => todayItems(date, plans, reviews), renderItems: periodBlocks,
-    focusCard, markBar, achievements: achievementViews.achData(), streak: streak(), expandedIndicators, agendaAreas, excludedMissions
-  });
+  const firstUse=S.settings.setup==='open'&&!personalState&&!S.subjects.length&&!S.personal.accounts.length;
+  return (firstUse?'<section class="card row sb"><a href="#primeiro-uso">Configurar a Minha Central</a><button class="sm" data-act="setup-skip">Agora não</button></section>':'')+
+    panel({state:S,today:today(),selected:dashboardDate,events:events(),reviews:dueList(),demo:Boolean(personalState)});
 }
 function subjectCard(s){
   const n=s.topics.length,done=s.topics.filter(t=>t.studied).length,due=s.topics.filter(t=>isDue(t,s)).length,ex=examOf(s);
@@ -814,9 +765,9 @@ function vSubject(s){
 }
 const state = () => S;
 const eventsBetween=(from,to)=>[
-  ...academicEvents(S,nextReview),...academicAgenda(S,from,to),...workEvents(S.work),...financeAgenda(S.work,S.finance),
-  ...personalEvents(S.personal,today(),to,from),...routineEvents(S.routine,from,to),...lifeEvents(S.life,from,to)
-].filter(item=>item.date>=from&&item.date<=to);
+  ...academicEvents(S,nextReview),...academicAgenda(S,from,to),
+  ...personalEvents(S.personal,today(),to,from),...routineEvents(S.routine,from,to)
+].filter(item=>item.area!=='work'&&!(item.kind==='planned'&&item.area==='life')&&item.date>=from&&item.date<=to);
 const events = () => {
   const [from,to]=[dashboardDate,today(),ymd(new Date(calY,calM,15))].sort().filter((_,index,list)=>index===0||index===list.length-1);
   const start=addDays(from,-35),finish=addDays(to,35);
@@ -825,8 +776,7 @@ const events = () => {
 };
 function routineCandidates(from,to){
   const available=eventsBetween(addDays(from,-90),to);
-  const workouts=available.filter(item=>item.kind==='workout'&&!item.done&&!item.time&&item.date>=from&&item.date<=to);
-  const eligible=available.filter(item=>!item.done&&['task','work','correction','rev'].includes(item.kind));
+  const eligible=available.filter(item=>!item.done&&['task','rev'].includes(item.kind));
   return [...eligible.map(item=>({
     id:item.kind+':'+item.id, title:item.title, area:item.area, subject:item.s?.id, topic:item.t?.id,
     due:item.date,deadline:item.time,duration:Number(item.k?.estimate)||25,period:item.period,
@@ -834,7 +784,7 @@ function routineCandidates(from,to){
   })),...S.subjects.flatMap(s=>s.topics.filter(t=>!t.studied).map(t=>({
     id:'topic:'+t.id,title:t.name+' · '+s.name,area:s.area,subject:s.id,topic:t.id,due:topicExam(t,s),duration:t.estimate||25,
     period:s.period,priority:t.weight||3,reason:'Conteúdo pendente'
-  }))),...workouts.map(item=>({id:item.id,title:item.title,area:'life',from:item.date,due:item.date,duration:Number.parseInt(item.detail)||25,reason:'Treino programado'}))];
+  })))];
 }
 function commitProfessional(patch) {
   const next = { ...S, ...patch };
@@ -857,14 +807,11 @@ function commitProfessional(patch) {
   }
 }
 const academics=createAcademic({state,render,confirm:confirmBox,update:mutate=>{const next=structuredClone(S.academics);const subjects=structuredClone(S.subjects);const settings=structuredClone(S.settings);mutate({academics:next,subjects,settings});commitProfessional({academics:next,subjects,settings});render();}});
-const life=createLife({state,render,update:mutate=>{const next=structuredClone(S.life);mutate(next);commitProfessional({life:next});render();}});
 const routine=createRoutine({state,render,events:eventsBetween,candidates:routineCandidates,
   update:mutate=>{const next=structuredClone(S.routine);mutate(next);commitProfessional({routine:next});render();},
   focus:block=>{if(P)return;startPomo(block.area,block.subject,block.topic,block.id);}
 });
-const professional = createWork({ state, route: () => tab, render, commit: work => commitProfessional({work}) });
 const personalFinance = createPersonal({state,render,commit:commitProfessional});
-const financial = createFinance({ state, render, commit: commitProfessional, refresh: professional.refreshDetails });
 const vCal = calendarioView({ events, areaName, minutesOn, MESES, financeTypes: () => S.finance.preferences.agenda });
 const vProg = progressoView({ state, minutesOn, areaName, streak, acc });
 const achievementViews = conquistasView({ state, streak });
@@ -882,17 +829,16 @@ const studyLinks = {
   con: { main: 'concurso', edital: 'edital', ciclo: 'ciclo', mock: 'simulados', err: 'erros-concurso' }
 };
 const routes = {
-  ...Object.fromEntries(Object.keys(lifeRoutes).map(id=>[id,()=>life.view(id)])),
   ...Object.fromEntries(Object.keys(routineRoutes).map(id=>[id,()=>routine.view(id)])),
   ...Object.fromEntries(Object.keys(academicRoutes).map(id=>[id,()=>academics.view(id)])),
   'desempenho-universidade':()=>academicPerformance('uni'), 'desempenho-concurso':()=>academicPerformance('con'),
   'primeiro-uso':()=>`<section class="card mg-section"><h2>Configuração inicial</h2><p>Configure os módulos no seu ritmo.</p>
     <div class="row">${[['ajustes','Nome e metas'],['semestres','Universidade, curso e semestre'],['universidade','Disciplinas'],['concurso','Matérias'],
-    ['minha-rotina','Disponibilidade semanal'],['financeiro','PicPay, cartão e orçamento'],['ganhos','Metas profissionais'],['treinos','Treinos'],['habitos','Hábitos']]
+    ['minha-rotina','Disponibilidade semanal'],['financeiro','PicPay, cartão e orçamento']]
       .map(([route,label])=>`<a class="btn sm" href="#${route}">${label}</a>`).join('')}</div>
     <button class="sm" data-act="setup-skip">Concluir ou ignorar</button></section>`,
   hoje: vHoje, universidade: () => vArea('uni', 'main'), concurso: () => vArea('con', 'main'),
-  calendario: () => vCal({ calY,calM,calSel }), ganhos: financial.view, progresso: vProg, conquistas: vConq,
+  calendario: () => vCal({ calY,calM,calSel }), progresso: vProg, conquistas: vConq,
   extras: vExtras, guia: vGuia, ajustes: vSet, backup: backupView,
   foco: focusCard, 'atividades-academicas': academicDeadlines,
   revisoes: () => {
@@ -923,16 +869,15 @@ function hideMoney(root){
   }
 }
 function render(){
+  document.body.classList.toggle('painel-home',tab==='hoje');
   renderMenu();
   const title = allRoutes.find(([id]) => id === tab)?.[1] || 'Visão geral';
   $title.textContent = title;
   document.querySelector('#headerDate').dateTime = today();
   document.querySelector('#headerDate').textContent = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
-  document.querySelector('[data-act="customize"]').hidden = tab !== 'hoje';
   if(!P)document.title = title + ' · Minha Central';
   const study = studyRoutes[tab];
-  const future = futurePages.get(tab);
-  $app.innerHTML = (personalRoutes.includes(tab) ? personalFinance.view(tab) : workRoutes.includes(tab) ? professional.view(tab) : routes[tab]?.()) ?? (study ? vArea(...study) : future ? futureView(future, title) : navigationDirectory(tab));
+  $app.innerHTML = (personalRoutes.includes(tab) ? personalFinance.view(tab) : routes[tab]?.()) ?? (study ? vArea(...study) : navigationDirectory(tab));
   if(S.settings.privacy==='on')hideMoney($app);
   if(M){const sc=Math.floor((Date.now()-M.start)/1000);$mini.innerHTML=`<div class="mini"><span>Simulado <b data-mclock>${pad(Math.floor(sc/60))}:${pad(sc%60)}</b></span><button data-act="mock-end">Finalizar</button></div>`}
   else if(P){
@@ -978,19 +923,6 @@ document.addEventListener('click',e=>{
       render();
       $app.querySelector(`[data-id="${id}"]`)?.focus();
       break;
-    case 'toggle-planned':
-      expandedIndicators = !expandedIndicators;
-      render();
-      $app.querySelector('[data-act="toggle-planned"]')?.focus();
-      break;
-    case 'agenda-filter':
-      if(id==='all') {agendaAreas.clear();for(const area of ['uni','con','work','finance','life'])agendaAreas.add(area);}
-      else if(!agendaAreas.delete(id))agendaAreas.add(id);
-      render();break;
-    case 'mission-skip':excludedMissions.add(id);render();break;
-    case 'customize':
-      openCustomizer(S.dashboard, dashboard => { S.dashboard = dashboard; persist(); render(); }, S.previousDashboard);
-      break;
     case 'quick-study':
       modal(id === 'log-time' ? 'Registrar tempo' : 'Registrar questões', [
         { name: 'area', label: 'Trilha', type: 'select', options: [['uni','Universidade'],['con','Concurso']], value: 'uni' }
@@ -1002,7 +934,7 @@ document.addEventListener('click',e=>{
     case 'backup-import':if(!personalState)document.getElementById('backup-file').click();break;
     case 'demo': demo(); break;
     case 'leave-demo': leaveDemo(); break;
-    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. Os registros do MeuGuru são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work,finance:S.finance,personal:S.personal,life:S.life,routine:S.routine},true));break;
+    case 'reset':if(!personalState)confirmBox('Isso apaga os registros de estudo e redefine as configurações gerais. As finanças e os registros arquivados são preservados.','Apagar dados acadêmicos',()=>replaceState({...emptyState(),work:S.work,finance:S.finance,personal:S.personal,life:S.life,routine:S.routine},true));break;
     case 'log-time':timeForm(ar,id);break;
     case 'log-q':questForm(ar,id);break;
     case 'review':{const x=T();if(x&&isDue(x.t,x.s)){applyReview(x.t,x.s,+b.dataset.r);persist();render()}break}

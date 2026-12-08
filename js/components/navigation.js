@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 
 export const groups = [
   ['principal', 'Principal', 'home', [
-    ['hoje', 'Visão geral', 'home'], ['agenda', 'Agenda e planejamento','cal'], ['calendario', 'Calendário integrado', 'cal'], ['minha-rotina','Disponibilidade','clock']
+    ['hoje', 'Painel', 'home'], ['agenda', 'Planejamento semanal','cal'], ['calendario', 'Calendário integrado', 'cal'], ['minha-rotina','Disponibilidade','clock']
   ]],
   ['estudos', 'Estudos', 'grad', [
     ['uni-group', 'Universidade', 'grad', [
@@ -17,18 +17,11 @@ export const groups = [
     ]],
     ['revisoes', 'Revisões', 'repeat'], ['progresso', 'Desempenho', 'chart'], ['foco', 'Cronômetro de foco', 'clock']
   ]],
-  ['trabalho', 'Trabalho', 'briefcase', [
-    ['meuguru', 'Visão do MeuGuru', 'briefcase'], ['meuguru-atividades', 'Minhas atividades', 'file'],
-    ['ia', 'Contas de IA', 'grid'], ['historico-meuguru', 'Histórico', 'book'], ['ganhos', 'Ganhos e recebimentos', 'wallet']
-  ]],
   ['financas', 'Finanças', 'wallet', [
     ['financeiro', 'Visão financeira', 'wallet'], ['transacoes', 'Receitas e despesas', 'repeat'],
     ['contas', 'Contas bancárias', 'grid'], ['cartoes', 'Cartões e faturas', 'file'],
     ['recorrencias', 'Contas recorrentes', 'cal'], ['dividas', 'Dívidas', 'file'],
     ['metas-financeiras', 'Caixinhas e metas', 'target'], ['calendario-financeiro', 'Calendário financeiro', 'cal']
-  ]],
-  ['vida', 'Vida pessoal', 'heart', [
-    ['vida', 'Rotina pessoal','heart'], ['treinos', 'Treinos', 'activity'], ['habitos', 'Hábitos', 'check'], ['historico-treinos','Histórico de treinos','book']
   ]],
   ['sistema', 'Sistema', 'sliders', [
     ['conquistas', 'Conquistas', 'trophy'], ['guia', 'Guia', 'book'],
@@ -40,7 +33,7 @@ const leaves = entries => entries.flatMap(item => item[3] ? leaves(item[3]) : [i
 export const allRoutes = [
   ...groups.flatMap(group => leaves(group[3])),
   ['mais', 'Mais', 'dots'],
-  ...groups.filter(([id]) => ['estudos', 'trabalho', 'financas'].includes(id)).map(group => group.slice(0, 3))
+  ...groups.filter(([id]) => ['estudos', 'financas'].includes(id)).map(group => group.slice(0, 3))
 ];
 
 const routeGroups = new Map(groups.flatMap(([id, , , entries]) => leaves(entries).map(([route]) => [route, id])));
@@ -63,9 +56,9 @@ export function renderNavigation(route, count, openGroup, openChild, collapsed) 
   const desktop = groups.map(([id, label, glyph, entries]) => id === 'principal'
     ? `<div class="nav-group"><p class="nav-label">${label}</p>${links(entries, route, count, openChild)}</div>`
     : `<div class="nav-group"><button type="button" class="nav-group-button${groupFor(route) === id ? ' group-active' : ''}" data-act="nav-group" data-id="${id}" aria-expanded="${!collapsed && openGroup === id}" title="${label}" aria-label="${label}">${icon(glyph, 19)}<span>${label}</span>${icon('chevron', 15)}</button>${!collapsed && openGroup === id ? `<div class="nav-group-links">${links(entries, route, count, openChild)}</div>` : ''}</div>`).join('');
-  const mobile = [['hoje','Hoje','home'], ['estudos','Estudos','grad'], ['trabalho','Trabalho','briefcase'], ['financas','Finanças','wallet'], ['mais','Mais','dots']];
+  const mobile = [['hoje','Hoje','home'], ['estudos','Estudos','grad'], ['concurso','Concurso','target'], ['financas','Finanças','wallet'], ['mais','Mais','dots']];
   const currentGroup = groupFor(route);
-  const active = mobile.some(([id]) => id === currentGroup) ? currentGroup : route === 'hoje' ? 'hoje' : 'mais';
+  const active = childFor(route)==='con-group'?'concurso':mobile.some(([id]) => id === currentGroup) ? currentGroup : route === 'hoje' ? 'hoje' : 'mais';
   return { desktop, mobile: mobile.map(item => link(item, active === item[0], 0)).join('') };
 }
 
