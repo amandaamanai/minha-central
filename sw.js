@@ -1,5 +1,5 @@
 const prefix = 'minha-central:' + self.registration.scope + ':';
-const cacheName = prefix + '11';
+const cacheName = prefix + '12';
 const assets = [
   './', './index.html', './manifest.webmanifest',
   './assets/icons/central.svg', './assets/icons/central-192.png', './assets/icons/central-512.png',
@@ -14,7 +14,7 @@ const assets = [
   './js/modules/universidade/planning.js', './js/modules/universidade/records.js',
   './js/modules/calendario/view.js', './js/modules/progresso/view.js',
   './js/modules/conquistas/view.js', './js/modules/configuracoes/view.js',
-  './css/dashboard.css', './js/components/navigation.js', './js/modules/dashboard/preferences.js',
+  './css/dashboard.css', './css/painel.css', './js/modules/dashboard/painel.js', './js/components/navigation.js', './js/modules/dashboard/preferences.js',
   './js/modules/dashboard/data.js', './js/modules/dashboard/view.js', './js/modules/dashboard/customize.js',
   './js/modules/dashboard/future.js', './css/meuguru.css',
   './js/modules/meuguru/model.js', './js/modules/meuguru/report.js', './js/modules/meuguru/validation.js',

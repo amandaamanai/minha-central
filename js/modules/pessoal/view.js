@@ -4,8 +4,7 @@ import { money } from '../meuguru/model.js';
 import { stamp,monthLabel } from '../meuguru/dates.js';
 import { field,select } from '../meuguru/forms.js';
 import { dayField } from '../ganhos/view.js';
-import { totals as professionalTotals } from '../ganhos/report.js';
-import { confirmedReceiptEntries,sum } from '../ganhos/model.js';
+import { sum } from '../ganhos/model.js';
 import { balance,boxBalance,daysUntil,debtPosition,debtSchedule,endMonth,frequencies,invoices,methods,occurrences } from './model.js';
 import { calendarRows,overview,projection,searchEntries,stateLabel } from './report.js';
 
@@ -50,7 +49,6 @@ function overviewPage(state,ui){
   const p=state.personal,date=today(),month=date.slice(0,7),data=overview(p,ui.start,ui.end,date);
   const months=[...new Set([month,...p.entries.map(item=>(item.paid||item.date).slice(0,7)),...invoices(p).map(item=>item.month)])].sort().slice(-12);
   const series=months.map(key=>[key,overview(p,key+'-01',endMonth(key),date)]);
-  const professional=professionalTotals(state.work,state.finance,ui.start,ui.end);
   const forecasts=[['7 dias',addDays(date,6)],['15 dias',addDays(date,14)],['30 dias',addDays(date,29)],['Fim do mês',endMonth(month)]];
   return (!p.prefs.setup?card('Configuração opcional',`<p>Configure PicPay, cartão, orçamento e auxílio no seu ritmo.</p>${actions(button('setup','Configurar agora','','pri')+button('skip','Agora não'))}`):'')+
     `<form id="pf-period" class="card pf-fields">${select('Período','mode',[['month','Mês atual'],['year','Ano'],['custom','Personalizado']],ui.mode)}
@@ -61,7 +59,6 @@ function overviewPage(state,ui){
     ${card('Projeção conservadora',table(['Horizonte','Saldo livre projetado','Alerta'],forecasts.map(([label,end])=>{
       const result=projection(p,end,date);return row(label,money(result.amount),result.warning?'Saldo insuficiente em '+stamp(result.warning):'—');
     }))+'<p class="small muted">A estimativa considera receitas futuras confirmadas.</p>')}
-    ${card('Valores profissionais do MeuGuru',metrics([['Produção prevista',professional.forecast,'pf-purple'],['Aguardando liberação',professional.waiting+professional.reached,'pf-yellow'],['Disponível para saque',professional.available,'pf-green'],['Saque solicitado',professional.pending,'pf-purple']])+'<p class="small muted">Acompanhe a conciliação em <a href="#ganhos">Ganhos e recebimentos</a>. Esses valores ficam fora da projeção pessoal.</p>')}
     ${chart('Receitas e despesas por mês',series.flatMap(([key,item])=>[[monthLabel(key)+' · Receitas',item.income],[monthLabel(key)+' · Despesas',item.spending]]))}
     ${chart('Despesas por categoria',data.spendingByCategory)}
     ${chart('Evolução do saldo',months.map(key=>[monthLabel(key),sum(p.accounts,item=>balance(p,item.id,key===month?date:endMonth(key)))]))}
@@ -83,16 +80,13 @@ function transactions(p,ui){
     <button type="submit" class="sm">Filtrar</button><p class="mg-error"></p></form>`+entryRows(p,latest(searchEntries(p,ui.filters)),true));
 }
 function accounts(state){
-  const p=state.personal,pending=confirmedReceiptEntries(state.finance).filter(item=>!p.links.some(link=>link.sourceId===item.sourceId));
+  const p=state.personal;
   return card('Contas e carteiras',actions(button('account','Nova conta','','pri')+button('picpay','Configurar PicPay')+button('transfer','Nova transferência'))+
     (p.accounts.length?`<div class="mg-charts">${p.accounts.map(item=>`<article class="card mg-section"><div class="row sb"><h4><span class="dot" style="background:${esc(item.color)}"></span>${esc(item.name)}</h4>${tag(item.archived?'Arquivada':'Ativa')}</div>
     <span>${esc(item.institution)} · ${{bank:'Conta bancária',wallet:'Carteira digital',cash:'Dinheiro'}[item.type]}</span><strong>${money(balance(p,item.id))}</strong>
     <p class="small">Abertura em ${stamp(item.opened)} · ${money(item.opening)}</p><p class="small muted">${esc(item.notes)}</p>
     ${actions(button('edit-account','Editar',item.id)+button('archive-account',item.archived?'Reativar':'Arquivar',item.id)+(!item.archived?button('adjust','Conciliar saldo',item.id):''))}
-    ${details('Ver extrato',entryRows(p,latest(searchEntries(p,{account:item.id}))))}</article>`).join('')}</div>`:empty('Nenhuma conta cadastrada.')))+
-    card('Conciliação de recebimentos do MeuGuru',`<p class="small muted">Concilie como receita nova, receita existente ou valor já incluído no saldo inicial.</p>`+
-      table(['Data','Valor conciliável','Ações'],pending.map(item=>row(stamp(item.date),money(item.cents),button('reconcile','Conciliar',item.sourceId))))+
-      details('Vínculos registrados',table(['Origem','Conta','Método','Situação'],p.links.map(link=>row(esc(link.sourceId),esc(lookup(p.accounts,link.account)),({opening:'Saldo inicial',existing:'Receita existente',new:'Receita gerada'})[link.mode],link.reversed?'Estornado':'Conciliado')))));
+    ${details('Ver extrato',entryRows(p,latest(searchEntries(p,{account:item.id}))))}</article>`).join('')}</div>`:empty('Nenhuma conta cadastrada.')));
 }
 function cardsPage(p){
   const records=invoices(p),month=today().slice(0,7);

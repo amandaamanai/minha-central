@@ -26,7 +26,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
     const change=routine().overrides.find(item=>item.series===id&&item.original===original);
     const item=change&&!change.cancelled?change:series;
     flow(series?'Editar compromisso':'Novo compromisso',[
-      field('Título','title',item?.title,'text','required'),select('Categoria','area',opts(areas),item?.area),
+      field('Título','title',item?.title,'text','required'),select('Categoria','area',opts(areas).filter(([id])=>id!=='work'),item?.area),
       day('Data','date',change?.date||original||series?.date||date),
       field('Início','start',item?.start,'time'),field('Fim','end',item?.end,'time'),
       field('Local','location',item?.location),field('Lembrete interno','reminder',item?.reminder),field('Cor','color',item?.color||'#387085','color'),
@@ -54,7 +54,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
     const item=byId('windows',id);
     flow(item?'Editar intervalo':'Novo intervalo',[
       select('Dia','day',weekNames.map((name,index)=>[String(index),name]),String(item?.day??1)),
-      select('Disponibilidade','area',[['all','Qualquer área'],...opts(areas),['rest','Descanso, deslocamento ou refeição']],item?.area),
+      select('Disponibilidade','area',[['all','Qualquer área'],...opts(areas).filter(([id])=>id!=='work'),['rest','Descanso, deslocamento ou refeição']],item?.area),
       field('Início','start',item?.start,'time','required'),field('Fim','end',item?.end,'time','required'),field('Rótulo','label',item?.label)
     ],raw=>update(next=>put(next.windows,{...raw,day:Number(raw.day)},id)));
   }
@@ -71,7 +71,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
   function blockForm(id,isDraft,when=''){
     const item=isDraft?draft.find(row=>row.id===id):byId('blocks',id);
     flow(item?'Editar bloco':'Novo bloco planejado',[
-      field('Título','title',item?.title,'text','required'),select('Área','area',opts(areas),item?.area),
+      field('Título','title',item?.title,'text','required'),select('Área','area',opts(areas).filter(([id])=>['uni','con'].includes(id)),item?.area),
       day('Data','date',when||item?.date||date),field('Início','start',item?.start,'time','required'),field('Fim','end',item?.end,'time','required'),
       select('Status','status',statuses.map(label),item?.status),select('Bloquear horário','locked',[['false','Não'],['true','Sim']],String(item?.locked||false)),
       note('Observações','notes',item?.notes)
@@ -176,7 +176,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
       ${[['day','Dia'],['week','Semana'],['month','Mês']].map(([id,name])=>btn('mode',name,id,`aria-pressed="${id===mode}"`)).join('')}
       ${btn('event-new','Novo compromisso')}${btn('block-new','Novo bloco')}${btn('plan','Gerar ou reorganizar plano')}<a href="#minha-rotina">Disponibilidade semanal</a></div>
       <p>${fmtFull(days[0])}${days.length>1?' a '+fmtFull(days.at(-1)):''}</p>
-      <details><summary>Filtros da agenda</summary><div class="row">${opts(kinds).map(([id,label])=>`<label><input type="checkbox" data-rt-filter="${id}"${routine().filters.includes(id)?' checked':''}> ${label}</label>`).join('')}</div></details>
+      <details><summary>Filtros da agenda</summary><div class="row">${opts(kinds).filter(([id])=>!['work','correction','finance','workout','habit'].includes(id)).map(([id,label])=>`<label><input type="checkbox" data-rt-filter="${id}"${routine().filters.includes(id)?' checked':''}> ${label}</label>`).join('')}</div></details>
       ${visible}
       ${mode==='week'?'':`<h3>${fmtFull(date)}${date===today()?' · hoje':''}</h3><h4>Com horário</h4>${listing(active.filter(item=>item.time),bad)||'<p class="muted">Nenhum.</p>'}<h4>Sem horário definido</h4>${listing(active.filter(item=>!item.time),bad)||'<p class="muted">Nenhum.</p>'}`}`)+
       (generated?section('Sugestões de planejamento',`<p>Escolha os blocos que deseja inserir na agenda.</p>${draft.length?btn('accept-all','Aceitar todos'):'<p class="muted">Sem sugestões disponíveis.</p>'}
@@ -186,8 +186,8 @@ export function createRoutine({state,update,render,events,candidates,focus}){
   }
   function availability(){
     return section('Disponibilidade semanal',`<div class="row">${btn('window-new','Adicionar intervalo')}${btn('settings','Preferências de planejamento')}</div>
-      <p class="muted">Cadastre períodos de estudo, trabalho, treino e pausas. A agenda mantém ${routine().margin} min livres entre sugestões.</p>
-      ${routine().windows.slice().sort((a,b)=>(a.day+6)%7-(b.day+6)%7||a.start.localeCompare(b.start)).map(item=>`<div class="item"><div class="t"><b>${weekNames[item.day]} · ${item.start}–${item.end}</b>
+      <p class="muted">Cadastre períodos de estudo e pausas. A agenda mantém ${routine().margin} min livres entre sugestões.</p>
+      ${routine().windows.filter(item=>item.area!=='work').sort((a,b)=>(a.day+6)%7-(b.day+6)%7||a.start.localeCompare(b.start)).map(item=>`<div class="item"><div class="t"><b>${weekNames[item.day]} · ${item.start}–${item.end}</b>
         <p>${esc(item.label||areas[item.area]||(item.area==='rest'?'Descanso ou deslocamento':'Qualquer área'))}</p></div>
         <div class="row">${btn('window-edit','Editar',item.id)}${btn('window-delete','Excluir',item.id)}</div></div>`).join('')||'<p>Nenhum horário cadastrado.</p>'}`);
   }
@@ -200,7 +200,7 @@ export function createRoutine({state,update,render,events,candidates,focus}){
     previous:()=>navigate(-1),next:()=>navigate(1),today:()=>{date=today();render();},mode:id=>{mode=id;render();},
     'event-jump':id=>document.getElementById('rt-'+id)?.focus(),
     'select-day':id=>{date=id;render();},'event-new':()=>eventForm(),'event-edit':id=>eventForm(...id.split('|')),'event-delete':id=>confirmDelete(...id.split('|')),
-    'block-new':()=>blockForm(),'block-edit':id=>blockForm(id,false),'draft-edit':id=>blockForm(id,true),
+    'block-new':id=>blockForm(undefined,false,id&&/^\d{4}-\d{2}-\d{2}$/.test(id)?id:''),'block-edit':id=>blockForm(id,false),'draft-edit':id=>blockForm(id,true),
     'block-delete':id=>flow('Cancelar bloco',['<p>O registro ficará no histórico.</p>'],()=>update(next=>{next.blocks.find(item=>item.id===id).status='Cancelado';}),'Cancelar bloco'),
     'draft-remove':id=>{draft=draft.filter(item=>item.id!==id);render();},
     'window-new':()=>windowForm(),'window-edit':windowForm,'window-delete':id=>update(next=>{next.windows=next.windows.filter(item=>item.id!==id);}),
@@ -208,8 +208,8 @@ export function createRoutine({state,update,render,events,candidates,focus}){
     study:id=>{const block=byId('blocks',id);if(['uni','con'].includes(block.area))focus(block);else notify('Edite o status após realizar o bloco.');},
     settings:()=>flow('Preferências',[
       field('Margem livre após cada bloco (min)','margin',routine().margin,'number','min="0" max="120" required'),
-      ...routine().order.map((area,index)=>select('Prioridade '+(index+1),'area'+index,opts(areas),area))
-    ],raw=>update(next=>{next.margin=Number(raw.margin);next.order=[raw.area0,raw.area1,raw.area2,raw.area3];}))
+      ...routine().order.filter(area=>area!=='work').map((area,index)=>select('Prioridade '+(index+1),'area'+index,opts(areas).filter(([id])=>id!=='work'),area))
+    ],raw=>update(next=>{next.margin=Number(raw.margin);next.order=[raw.area0,raw.area1,raw.area2,'work'];}))
   };
   document.addEventListener('click',event=>{
     const el=event.target.closest('[data-rt]');
